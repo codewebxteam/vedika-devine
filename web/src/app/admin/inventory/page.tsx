@@ -192,13 +192,12 @@ export default function AdminInventoryPage() {
       {/* Alert Banner */}
       {alertMsg && (
         <div
-          className={`p-4 rounded-2xl flex items-center gap-3 text-xs font-medium border animate-in fade-in ${
-            alertMsg.type === "success"
-              ? "bg-emerald-950/60 border-emerald-800 text-emerald-300"
-              : alertMsg.type === "warning"
+          className={`p-4 rounded-2xl flex items-center gap-3 text-xs font-medium border animate-in fade-in ${alertMsg.type === "success"
+            ? "bg-emerald-950/60 border-emerald-800 text-emerald-300"
+            : alertMsg.type === "warning"
               ? "bg-amber-950/60 border-amber-800 text-amber-300"
               : "bg-rose-950/60 border-rose-800 text-rose-300"
-          }`}
+            }`}
         >
           {alertMsg.type === "success" ? (
             <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
@@ -215,11 +214,10 @@ export default function AdminInventoryPage() {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <button
           onClick={() => setStatusFilter("all")}
-          className={`p-4 sm:p-5 rounded-2xl border text-left transition-all cursor-pointer ${
-            statusFilter === "all"
-              ? "bg-stone-900 border-amber-500 shadow-md shadow-amber-950/40"
-              : "bg-stone-900/60 border-stone-800 hover:border-stone-700"
-          }`}
+          className={`p-4 sm:p-5 rounded-2xl border text-left transition-all cursor-pointer ${statusFilter === "all"
+            ? "bg-stone-900 border-amber-500 shadow-md shadow-amber-950/40"
+            : "bg-stone-900/60 border-stone-800 hover:border-stone-700"
+            }`}
         >
           <div className="flex items-center justify-between text-stone-400 text-xs">
             <span className="font-semibold uppercase tracking-wider text-[10px]">Total Products</span>
@@ -231,11 +229,10 @@ export default function AdminInventoryPage() {
 
         <button
           onClick={() => setStatusFilter("in_stock")}
-          className={`p-4 sm:p-5 rounded-2xl border text-left transition-all cursor-pointer ${
-            statusFilter === "in_stock"
-              ? "bg-stone-900 border-emerald-500 shadow-md shadow-emerald-950/40"
-              : "bg-stone-900/60 border-stone-800 hover:border-stone-700"
-          }`}
+          className={`p-4 sm:p-5 rounded-2xl border text-left transition-all cursor-pointer ${statusFilter === "in_stock"
+            ? "bg-stone-900 border-emerald-500 shadow-md shadow-emerald-950/40"
+            : "bg-stone-900/60 border-stone-800 hover:border-stone-700"
+            }`}
         >
           <div className="flex items-center justify-between text-emerald-400 text-xs">
             <span className="font-semibold uppercase tracking-wider text-[10px]">Healthy Stock</span>
@@ -247,11 +244,10 @@ export default function AdminInventoryPage() {
 
         <button
           onClick={() => setStatusFilter("low_stock")}
-          className={`p-4 sm:p-5 rounded-2xl border text-left transition-all cursor-pointer ${
-            statusFilter === "low_stock"
-              ? "bg-stone-900 border-amber-500 shadow-md shadow-amber-950/40"
-              : "bg-stone-900/60 border-stone-800 hover:border-stone-700"
-          }`}
+          className={`p-4 sm:p-5 rounded-2xl border text-left transition-all cursor-pointer ${statusFilter === "low_stock"
+            ? "bg-stone-900 border-amber-500 shadow-md shadow-amber-950/40"
+            : "bg-stone-900/60 border-stone-800 hover:border-stone-700"
+            }`}
         >
           <div className="flex items-center justify-between text-amber-400 text-xs">
             <span className="font-semibold uppercase tracking-wider text-[10px]">Low Stock Alert</span>
@@ -263,11 +259,10 @@ export default function AdminInventoryPage() {
 
         <button
           onClick={() => setStatusFilter("out_of_stock")}
-          className={`p-4 sm:p-5 rounded-2xl border text-left transition-all cursor-pointer ${
-            statusFilter === "out_of_stock"
-              ? "bg-stone-900 border-rose-500 shadow-md shadow-rose-950/40"
-              : "bg-stone-900/60 border-stone-800 hover:border-stone-700"
-          }`}
+          className={`p-4 sm:p-5 rounded-2xl border text-left transition-all cursor-pointer ${statusFilter === "out_of_stock"
+            ? "bg-stone-900 border-rose-500 shadow-md shadow-rose-950/40"
+            : "bg-stone-900/60 border-stone-800 hover:border-stone-700"
+            }`}
         >
           <div className="flex items-center justify-between text-rose-400 text-xs">
             <span className="font-semibold uppercase tracking-wider text-[10px]">Out of Stock</span>
@@ -358,9 +353,8 @@ export default function AdminInventoryPage() {
                   return (
                     <tr
                       key={p.id}
-                      className={`hover:bg-stone-850/50 transition-colors ${
-                        isOutOfStock ? "bg-stone-950/40 opacity-80" : ""
-                      }`}
+                      className={`hover:bg-stone-850/50 transition-colors ${isOutOfStock ? "bg-stone-950/40 opacity-80" : ""
+                        }`}
                     >
                       {/* Product Details */}
                       <td className="py-3.5 px-4">
@@ -489,11 +483,10 @@ export default function AdminInventoryPage() {
                           type="button"
                           onClick={() => handleToggleAvailability(p)}
                           disabled={isUpdating}
-                          className={`px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                            p.isAvailable && (p.stock ?? 0) > 0
-                              ? "bg-emerald-950/70 border border-emerald-600 text-emerald-300 hover:bg-rose-950 hover:border-rose-700 hover:text-rose-300"
-                              : "bg-rose-950/70 border border-rose-600 text-rose-300 hover:bg-emerald-950 hover:border-emerald-700 hover:text-emerald-300"
-                          }`}
+                          className={`px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer ${p.isAvailable && (p.stock ?? 0) > 0
+                            ? "bg-emerald-950/70 border border-emerald-600 text-emerald-300 hover:bg-rose-950 hover:border-rose-700 hover:text-rose-300"
+                            : "bg-rose-950/70 border border-rose-600 text-rose-300 hover:bg-emerald-950 hover:border-emerald-700 hover:text-emerald-300"
+                            }`}
                           title="Click to toggle availability in customer store"
                         >
                           {p.isAvailable && (p.stock ?? 0) > 0 ? "Live in Store" : "Marked Out"}

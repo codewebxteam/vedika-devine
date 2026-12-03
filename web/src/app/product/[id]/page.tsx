@@ -79,15 +79,22 @@ export default function ProductDetailPage() {
 
   const handleAddToCart = () => {
     if (!product) return;
-    addToCart(product, quantity);
+    const added = addToCart(product, quantity);
+    if (!added) return;
     setAddedAlert(true);
     setTimeout(() => setAddedAlert(false), 2500);
   };
 
   const handleBuyNow = () => {
     if (!product) return;
-    addToCart(product, quantity);
-    router.push("/checkout");
+    if (!user) {
+      router.push(`/auth/login?redirect=${encodeURIComponent(`/product/${productId}`)}&reason=checkout`);
+      return;
+    }
+    const added = addToCart(product, quantity);
+    if (added) {
+      router.push("/checkout");
+    }
   };
 
   const handleReviewSubmit = async (e: React.FormEvent) => {

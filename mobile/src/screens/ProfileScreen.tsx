@@ -78,7 +78,7 @@ export const ProfileScreen: React.FC = () => {
                 <Text style={styles.userName}>{profile?.displayName || "Valued Customer"}</Text>
                 {(isDealer || isAdmin) && (
                   <View style={styles.roleBadge}>
-                    <Crown size={12} color="#000" />
+                    <Crown size={12} color="#FFFFFF" />
                     <Text style={styles.roleBadgeText}>
                       {isAdmin ? "ADMIN" : "DISTRIBUTOR"}
                     </Text>
@@ -277,7 +277,7 @@ const styles = StyleSheet.create({
   avatarText: {
     fontSize: 24,
     fontWeight: "bold",
-    color: "#000",
+    color: "#FFFFFF",
   },
   userInfo: {
     flex: 1,
@@ -306,7 +306,7 @@ const styles = StyleSheet.create({
   roleBadgeText: {
     fontSize: 9,
     fontWeight: "bold",
-    color: "#000",
+    color: "#FFFFFF",
   },
   userEmail: {
     fontSize: 12,
@@ -358,13 +358,13 @@ const styles = StyleSheet.create({
   },
   signInBtn: {
     flex: 1,
-    backgroundColor: colors.gold.primary,
+    backgroundColor: "#1C1917",
     borderRadius: borderRadius.sm,
     paddingVertical: spacing.sm,
     alignItems: "center",
   },
   signInBtnText: {
-    color: "#000",
+    color: "#FFFFFF",
     fontWeight: "bold",
     fontSize: 13,
   },
@@ -383,12 +383,17 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   dealerSection: {
-    backgroundColor: "rgba(217, 119, 6, 0.08)",
+    backgroundColor: "#FFFBEB",
     borderRadius: borderRadius.md,
     borderWidth: 1,
-    borderColor: colors.border.gold,
+    borderColor: "rgba(217, 119, 6, 0.3)",
     padding: spacing.md,
     marginBottom: spacing.md,
+    shadowColor: "#D97706",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 5,
+    elevation: 2,
   },
   dealerHeader: {
     flexDirection: "row",
@@ -399,7 +404,7 @@ const styles = StyleSheet.create({
   dealerTitle: {
     fontSize: 14,
     fontWeight: "bold",
-    color: colors.gold.primary,
+    color: colors.gold.dark,
     letterSpacing: 0.5,
   },
   dealerSubtitle: {
@@ -413,12 +418,17 @@ const styles = StyleSheet.create({
   },
   dealerActionCard: {
     width: "48%",
-    backgroundColor: colors.background.card,
+    backgroundColor: "#FFFFFF",
     borderRadius: borderRadius.sm,
     borderWidth: 1,
     borderColor: colors.border.subtle,
     padding: spacing.sm,
     gap: 4,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
+    elevation: 1,
   },
   dealerActionTitle: {
     fontSize: 13,

@@ -576,6 +576,22 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                     {order.paymentStatus || "Pending upon Delivery"}
                   </span>
                 </div>
+                {order.razorpayPaymentId && (
+                  <div className="flex justify-between items-center py-1 border-b border-stone-800/60">
+                    <span className="text-stone-400">Razorpay Payment ID</span>
+                    <span className="font-mono text-[11px] font-semibold text-emerald-300">
+                      {order.razorpayPaymentId}
+                    </span>
+                  </div>
+                )}
+                {order.razorpayOrderId && (
+                  <div className="flex justify-between items-center py-1 border-b border-stone-800/60">
+                    <span className="text-stone-400">Razorpay Order ID</span>
+                    <span className="font-mono text-[11px] text-stone-300">
+                      {order.razorpayOrderId}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between items-center py-1 border-b border-stone-800/60">
                   <span className="text-stone-400">Items Subtotal</span>
                   <span className="font-semibold text-white">

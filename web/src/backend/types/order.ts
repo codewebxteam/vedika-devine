@@ -44,6 +44,9 @@ export interface Order {
   shippingAddress: Address;
   paymentMethod: PaymentMethod;
   paymentStatus: "Pending" | "Paid" | "Failed";
+  razorpayOrderId?: string;
+  razorpayPaymentId?: string;
+  razorpaySignature?: string;
   status: OrderStatus;
   createdAt: string | number;
   estimatedDelivery?: string;

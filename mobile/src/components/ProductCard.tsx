@@ -67,7 +67,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onPress }) =>
           onPress={() => toggleWishlist(product)}
           activeOpacity={0.7}
         >
-          <Heart size={15} color={isFav ? COLORS.error : "#FFFFFF"} fill={isFav ? COLORS.error : "transparent"} />
+          <Heart size={15} color={isFav ? COLORS.error : COLORS.textMuted} fill={isFav ? COLORS.error : "transparent"} />
         </TouchableOpacity>
       </View>
 
@@ -85,7 +85,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onPress }) =>
 
         {/* Rating */}
         <View style={styles.ratingRow}>
-          <Star size={11} color={COLORS.goldLight} fill={COLORS.goldLight} />
+          <Star size={11} color={COLORS.gold} fill={COLORS.gold} />
           <Text style={styles.ratingText}>
             {product.rating ? product.rating.toFixed(1) : "4.9"}
           </Text>
@@ -108,7 +108,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onPress }) =>
             onPress={() => addToCart(product, 1)}
             activeOpacity={0.7}
           >
-            <Plus size={16} color="#000000" strokeWidth={3} />
+            <Plus size={16} color="#FFFFFF" strokeWidth={3} />
           </TouchableOpacity>
         </View>
       </View>
@@ -125,6 +125,11 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     overflow: "hidden",
     marginBottom: SPACING.md,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
   },
   imageBox: {
     width: "100%",
@@ -154,9 +159,11 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: SPACING.xs,
     right: SPACING.xs,
-    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    backgroundColor: "rgba(255, 255, 255, 0.9)",
     padding: 6,
     borderRadius: 20,
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
   info: {
     padding: SPACING.sm,
@@ -166,7 +173,7 @@ const styles = StyleSheet.create({
   category: {
     fontSize: 9,
     fontWeight: "700",
-    color: COLORS.goldLight,
+    color: COLORS.goldDark,
     textTransform: "uppercase",
     letterSpacing: 0.5,
   },
@@ -207,7 +214,7 @@ const styles = StyleSheet.create({
   price: {
     fontSize: 14,
     fontWeight: "800",
-    color: COLORS.goldLight,
+    color: COLORS.goldDark,
   },
   originalPrice: {
     fontSize: 10,
@@ -215,7 +222,7 @@ const styles = StyleSheet.create({
     textDecorationLine: "line-through",
   },
   addButton: {
-    backgroundColor: COLORS.goldLight,
+    backgroundColor: COLORS.gold,
     width: 28,
     height: 28,
     borderRadius: 14,

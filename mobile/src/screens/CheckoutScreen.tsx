@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -7,6 +7,9 @@ import {
   TextInput,
   TouchableOpacity,
   Alert,
+  NativeModules,
+  TurboModuleRegistry,
+  ActivityIndicator,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -17,6 +20,7 @@ import {
   ShieldCheck,
   CheckCircle2,
   Lock,
+  User,
 } from "lucide-react-native";
 import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
@@ -24,14 +28,26 @@ import { createOrder, formatCurrency } from "@vedika/backend";
 import { colors, typography, spacing, borderRadius } from "../theme/colors";
 import { LuxuryHeader } from "../components/LuxuryHeader";
 import { GoldButton } from "../components/GoldButton";
+import {
+  RazorpayCheckoutModal,
+  RazorpaySuccessPayload,
+} from "../components/RazorpayCheckoutModal";
+import { API_BASE_URL } from "../config/api";
 import { RootStackParamList } from "../navigation/types";
 
 type CheckoutNavProp = NativeStackNavigationProp<RootStackParamList>;
 
+interface RazorpaySession {
+  keyId: string;
+  orderId: string;
+  amount: number;
+  currency: string;
+}
+
 export const CheckoutScreen: React.FC = () => {
   const navigation = useNavigation<CheckoutNavProp>();
   const { items, subtotal, shippingFee, total, clearCart } = useCart();
-  const { user, profile } = useAuth();
+  const { user, profile, loading: authLoading } = useAuth();
 
   // Address State (pre-filled if profile has saved address)
   const savedAddr = profile?.addresses?.[0];
@@ -44,16 +60,114 @@ export const CheckoutScreen: React.FC = () => {
 
   // Payment Selection: "Cash on Delivery" or "UPI / Online Payment"
   const [paymentMethod, setPaymentMethod] = useState<"Cash on Delivery" | "UPI / Online Payment">(
-    "Cash on Delivery"
+    "UPI / Online Payment"
   );
   const [submitting, setSubmitting] = useState(false);
+  const [rzpSession, setRzpSession] = useState<RazorpaySession | null>(null);
+
+  useEffect(() => {
+    if (profile) {
+      if (!fullName && profile.displayName) setFullName(profile.displayName);
+      if (!phone && profile.phoneNumber) setPhone(profile.phoneNumber);
+      if (profile.addresses && profile.addresses.length > 0) {
+        const addr = profile.addresses[0];
+        if (!street && addr.street) setStreet(addr.street);
+        if (!city && addr.city) setCity(addr.city);
+        if (!pincode && addr.pincode) setPincode(addr.pincode);
+        if (addr.state) setStateName(addr.state);
+      }
+    }
+  }, [profile]);
+
+  // Require login before proceeding to checkout
+  useEffect(() => {
+    if (!authLoading && !user) {
+      navigation.replace("Login", { redirectTo: "Checkout", reason: "checkout" });
+    }
+  }, [authLoading, user, navigation]);
+
+  const buildOrderItems = () =>
+    items.map((i) => ({
+      productId: i.product.id,
+      name: i.product.name,
+      price: i.product.price,
+      quantity: i.quantity,
+      image: i.product.images?.[0] || "",
+    }));
+
+  const finalizeOnlineOrder = async (payload: RazorpaySuccessPayload) => {
+    if (!user) return;
+    setSubmitting(true);
+    try {
+      const verifyRes = await fetch(`${API_BASE_URL}/api/razorpay/verify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const verifyData = await verifyRes.json();
+
+      if (!verifyRes.ok || !verifyData?.verified) {
+        throw new Error(
+          verifyData?.error || "Payment signature verification failed."
+        );
+      }
+
+      const order = await createOrder({
+        userId: user.uid,
+        userEmail: user.email || `${phone.replace(/[^0-9]/g, "")}@vedikadivine.com`,
+        items: buildOrderItems(),
+        subtotal,
+        shippingFee,
+        discount: 0,
+        total,
+        shippingAddress: {
+          fullName: fullName.trim(),
+          phone: phone.replace(/[^0-9]/g, ""),
+          street: street.trim(),
+          city: city.trim(),
+          state: stateName.trim(),
+          pincode: pincode.trim(),
+        },
+        paymentMethod: "UPI / Online Payment",
+        paymentStatus: "Paid",
+        razorpayOrderId: payload.razorpay_order_id,
+        razorpayPaymentId: payload.razorpay_payment_id,
+        razorpaySignature: payload.razorpay_signature,
+      });
+
+      clearCart();
+      navigation.replace("OrderSuccess", {
+        orderNumber: order.orderNumber,
+        total: order.total,
+        paymentMethod: order.paymentMethod,
+        paymentStatus: "Paid",
+        razorpayPaymentId: payload.razorpay_payment_id,
+        orderId: order.id,
+      });
+    } catch (err: any) {
+      console.warn("Online order verification error:", err);
+      Alert.alert(
+        "Verification Failed",
+        err?.message ||
+          "Could not verify payment. Your order was not confirmed."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handlePlaceOrder = async () => {
+    if (!user) {
+      navigation.navigate("Login", { redirectTo: "Checkout", reason: "checkout" });
+      return;
+    }
+
+    const cleanPhone = phone.replace(/[^0-9]/g, "");
     if (!fullName.trim()) {
       Alert.alert("Missing Detail", "Please provide your full name for delivery.");
       return;
     }
-    if (!phone.trim() || phone.replace(/[^0-9]/g, "").length < 10) {
+    if (!cleanPhone || cleanPhone.length < 10) {
       Alert.alert("Missing Detail", "Please enter a valid 10-digit mobile number.");
       return;
     }
@@ -61,54 +175,147 @@ export const CheckoutScreen: React.FC = () => {
       Alert.alert("Missing Detail", "Please enter your street address / house number.");
       return;
     }
-    if (!city.trim() || !pincode.trim()) {
+    if (!city.trim() || pincode.replace(/[^0-9]/g, "").length !== 6) {
       Alert.alert("Missing Detail", "Please provide your city and 6-digit pincode.");
+      return;
+    }
+    if (items.length === 0) {
+      Alert.alert("Empty Bag", "Your bag is empty.");
       return;
     }
 
     setSubmitting(true);
     try {
-      const order = await createOrder({
-        userId: user ? user.uid : "guest_" + Date.now(),
-        userEmail: user?.email || `customer.${phone.replace(/[^0-9]/g, "")}@vedikadivine.guest`,
-        items: items.map((i) => ({
-          productId: i.product.id,
-          name: i.product.name,
-          price: i.product.price,
-          quantity: i.quantity,
-          image: i.product.images?.[0] || "",
-        })),
-        subtotal,
-        shippingFee,
-        discount: 0,
-        total,
-        shippingAddress: {
-          fullName: fullName.trim(),
-          phone: phone.trim(),
-          street: street.trim(),
-          city: city.trim(),
-          state: stateName.trim(),
-          pincode: pincode.trim(),
-        },
-        paymentMethod: paymentMethod,
-        paymentStatus: paymentMethod === "Cash on Delivery" ? "Pending" : "Paid",
+      // 1. Cash on Delivery flow
+      if (paymentMethod === "Cash on Delivery") {
+        const order = await createOrder({
+          userId: user.uid,
+          userEmail: user.email || `${cleanPhone}@vedikadivine.com`,
+          items: buildOrderItems(),
+          subtotal,
+          shippingFee,
+          discount: 0,
+          total,
+          shippingAddress: {
+            fullName: fullName.trim(),
+            phone: cleanPhone,
+            street: street.trim(),
+            city: city.trim(),
+            state: stateName.trim(),
+            pincode: pincode.replace(/[^0-9]/g, ""),
+          },
+          paymentMethod: "Cash on Delivery",
+          paymentStatus: "Pending",
+        });
+
+        clearCart();
+        navigation.replace("OrderSuccess", {
+          orderNumber: order.orderNumber,
+          total: order.total,
+          paymentMethod: order.paymentMethod,
+          paymentStatus: "Pending",
+          orderId: order.id,
+        });
+        return;
+      }
+
+      // 2. Online Payment via Razorpay SDK (Order is ONLY created AFTER payment completes & verifies!)
+      const rzpOrderRes = await fetch(`${API_BASE_URL}/api/razorpay/create-order`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          amount: total,
+          receipt: `vd_${cleanPhone}_${Date.now()}`.slice(0, 40),
+          notes: {
+            userId: user.uid,
+            customerName: fullName.trim(),
+            phone: cleanPhone,
+            city: city.trim(),
+          },
+        }),
       });
 
-      clearCart();
+      const rzpOrderData = await rzpOrderRes.json();
+      if (!rzpOrderRes.ok || !rzpOrderData?.orderId) {
+        throw new Error(
+          rzpOrderData?.error || "Failed to create Razorpay payment order."
+        );
+      }
 
-      navigation.replace("OrderSuccess", {
-        orderNumber: order.orderNumber,
-        total: order.total,
-        paymentMethod: order.paymentMethod,
-        orderId: order.id,
-      });
+      const hasNativeRazorpay = Boolean(
+        NativeModules.RNRazorpayCheckout ||
+          TurboModuleRegistry?.get?.("RNRazorpayCheckout")
+      );
+
+      if (hasNativeRazorpay) {
+        // Native APK / Development Build uses react-native-razorpay native SDK directly
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        const RazorpayCheckout = require("react-native-razorpay").default;
+        const paymentResult = await RazorpayCheckout.open({
+          description: `Sacred Pooja Samagri (${items.length} item${items.length > 1 ? "s" : ""})`,
+          image: "https://www.vedikadivine.com/icon-192x192.png",
+          currency: rzpOrderData.currency || "INR",
+          key: rzpOrderData.keyId,
+          amount: String(rzpOrderData.amount),
+          name: "Vedika Divine",
+          order_id: rzpOrderData.orderId,
+          prefill: {
+            email: user.email || `${cleanPhone}@vedikadivine.com`,
+            contact: cleanPhone,
+            name: fullName.trim(),
+          },
+          theme: { color: "#D97706" },
+        });
+
+        await finalizeOnlineOrder(paymentResult);
+      } else {
+        // Expo Go runtime uses Razorpay Standard Checkout JS SDK inside WebView modal
+        setSubmitting(false);
+        setRzpSession({
+          keyId: rzpOrderData.keyId,
+          orderId: rzpOrderData.orderId,
+          amount: rzpOrderData.amount,
+          currency: rzpOrderData.currency || "INR",
+        });
+      }
     } catch (err: any) {
-      console.warn("Failed to place order:", err);
-      Alert.alert("Order Error", err.message || "Failed to confirm order. Please try again.");
-    } finally {
+      console.warn("Checkout / Razorpay error:", err);
+      const errMsg =
+        err?.description ||
+        err?.error?.description ||
+        err?.message ||
+        "Payment was cancelled or failed. Your order was not placed.";
+      Alert.alert("Payment Not Completed", errMsg);
       setSubmitting(false);
     }
   };
+
+  if (authLoading || !user) {
+    return (
+      <View style={styles.container}>
+        <LuxuryHeader
+          title="Royal Checkout"
+          subtitle="Account Sign In Required"
+          showBack={true}
+          onBackPress={() => navigation.goBack()}
+        />
+        <View style={styles.authGateBox}>
+          <ActivityIndicator size="large" color={colors.gold.primary} />
+          <Text style={styles.authGateTitle}>Sign In Required</Text>
+          <Text style={styles.authGateSub}>
+            Please login or create an account to place your order and receive your Order Tracking ID.
+          </Text>
+          <GoldButton
+            title="Sign In / Register"
+            icon={<User size={16} color="#FFFFFF" />}
+            onPress={() =>
+              navigation.navigate("Login", { redirectTo: "Checkout", reason: "checkout" })
+            }
+          />
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
@@ -208,32 +415,7 @@ export const CheckoutScreen: React.FC = () => {
             <Text style={styles.sectionTitle}>2. Payment Method</Text>
           </View>
 
-          {/* COD Option (Recommended) */}
-          <TouchableOpacity
-            style={[
-              styles.paymentOption,
-              paymentMethod === "Cash on Delivery" && styles.paymentOptionActive,
-            ]}
-            onPress={() => setPaymentMethod("Cash on Delivery")}
-          >
-            <View style={styles.paymentLeft}>
-              <View style={styles.radioOuter}>
-                {paymentMethod === "Cash on Delivery" && <View style={styles.radioInner} />}
-              </View>
-              <Banknote size={20} color={colors.gold.primary} />
-              <View>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <Text style={styles.paymentTitle}>Cash on Delivery (COD)</Text>
-                  <View style={styles.badgeGold}>
-                    <Text style={styles.badgeGoldText}>POPULAR</Text>
-                  </View>
-                </View>
-                <Text style={styles.paymentDesc}>Pay securely at your doorstep in cash</Text>
-              </View>
-            </View>
-          </TouchableOpacity>
-
-          {/* UPI / Online Option */}
+          {/* UPI / Online Option (Razorpay SDK) */}
           <TouchableOpacity
             style={[
               styles.paymentOption,
@@ -247,8 +429,33 @@ export const CheckoutScreen: React.FC = () => {
               </View>
               <CreditCard size={20} color={colors.gold.primary} />
               <View>
-                <Text style={styles.paymentTitle}>UPI / Net Banking / Cards</Text>
-                <Text style={styles.paymentDesc}>GPay, PhonePe, Paytm, Cards</Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                  <Text style={styles.paymentTitle}>Online Payment (Razorpay)</Text>
+                  <View style={styles.badgeGold}>
+                    <Text style={styles.badgeGoldText}>INSTANT</Text>
+                  </View>
+                </View>
+                <Text style={styles.paymentDesc}>UPI, GPay, PhonePe, Paytm, Cards</Text>
+              </View>
+            </View>
+          </TouchableOpacity>
+
+          {/* COD Option */}
+          <TouchableOpacity
+            style={[
+              styles.paymentOption,
+              paymentMethod === "Cash on Delivery" && styles.paymentOptionActive,
+            ]}
+            onPress={() => setPaymentMethod("Cash on Delivery")}
+          >
+            <View style={styles.paymentLeft}>
+              <View style={styles.radioOuter}>
+                {paymentMethod === "Cash on Delivery" && <View style={styles.radioInner} />}
+              </View>
+              <Banknote size={20} color={colors.gold.primary} />
+              <View>
+                <Text style={styles.paymentTitle}>Cash on Delivery (COD)</Text>
+                <Text style={styles.paymentDesc}>Pay securely at your doorstep in cash</Text>
               </View>
             </View>
           </TouchableOpacity>
@@ -301,15 +508,45 @@ export const CheckoutScreen: React.FC = () => {
           <GoldButton
             title={
               submitting
-                ? "Securing Order..."
-                : `Confirm Order (${formatCurrency(total)})`
+                ? paymentMethod === "Cash on Delivery"
+                  ? "Securing Order..."
+                  : "Verifying Payment..."
+                : paymentMethod === "Cash on Delivery"
+                ? `Confirm COD Order (${formatCurrency(total)})`
+                : `Pay ${formatCurrency(total)} with Razorpay`
             }
             loading={submitting}
-            icon={<Lock size={16} color="#000" />}
+            icon={<Lock size={16} color="#FFFFFF" />}
             onPress={handlePlaceOrder}
           />
         </View>
       </ScrollView>
+
+      {rzpSession && (
+        <RazorpayCheckoutModal
+          visible={Boolean(rzpSession)}
+          keyId={rzpSession.keyId}
+          orderId={rzpSession.orderId}
+          amount={rzpSession.amount}
+          currency={rzpSession.currency}
+          customerName={fullName.trim()}
+          customerEmail={user.email || undefined}
+          customerPhone={phone.replace(/[^0-9]/g, "")}
+          description={`Vedika Divine Order (${items.length} item${items.length > 1 ? "s" : ""})`}
+          onSuccess={(payload) => {
+            setRzpSession(null);
+            finalizeOnlineOrder(payload);
+          }}
+          onCancel={(reason) => {
+            setRzpSession(null);
+            setSubmitting(false);
+            Alert.alert(
+              "Payment Not Completed",
+              reason || "Your online payment was cancelled. No order has been placed."
+            );
+          }}
+        />
+      )}
     </View>
   );
 };
@@ -423,7 +660,7 @@ const styles = StyleSheet.create({
   badgeGoldText: {
     fontSize: 9,
     fontWeight: "bold",
-    color: "#000",
+    color: "#FFFFFF",
   },
   overviewRow: {
     flexDirection: "row",
@@ -479,5 +716,23 @@ const styles = StyleSheet.create({
   },
   actionContainer: {
     marginTop: spacing.xs,
+  },
+  authGateBox: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: spacing.xl,
+    gap: spacing.md,
+  },
+  authGateTitle: {
+    fontSize: 18,
+    fontWeight: "bold",
+    color: colors.text.primary,
+  },
+  authGateSub: {
+    fontSize: 13,
+    color: colors.text.secondary,
+    textAlign: "center",
+    lineHeight: 19,
   },
 });

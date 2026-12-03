@@ -487,7 +487,7 @@ export const DealerPOSScreen: React.FC = () => {
                   : `Book Order & Earn ${formatCurrency(commissionEarned)}`
               }
               loading={submitting}
-              icon={<CheckCircle2 size={18} color="#000" />}
+              icon={<CheckCircle2 size={18} color="#FFFFFF" />}
               onPress={handleBookOrder}
             />
           </View>

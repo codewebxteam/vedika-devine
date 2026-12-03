@@ -69,7 +69,7 @@ export const OrdersScreen: React.FC = () => {
             style={styles.loginButton}
             onPress={() => navigation.navigate("Login")}
           >
-            <LogIn size={16} color="#000" />
+            <LogIn size={16} color="#FFFFFF" />
             <Text style={styles.loginButtonText}>Sign In with Email</Text>
           </TouchableOpacity>
 
@@ -300,15 +300,15 @@ const styles = StyleSheet.create({
   loginButton: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: colors.gold.primary,
-    paddingVertical: spacing.sm,
+    backgroundColor: "#1C1917",
+    paddingVertical: spacing.sm + 2,
     paddingHorizontal: spacing.xl,
     borderRadius: borderRadius.full,
     gap: spacing.xs,
     marginBottom: spacing.md,
   },
   loginButtonText: {
-    color: "#000",
+    color: "#FFFFFF",
     fontWeight: "bold",
     fontSize: 14,
   },
@@ -321,13 +321,13 @@ const styles = StyleSheet.create({
     textDecorationLine: "underline",
   },
   shopNowButton: {
-    backgroundColor: colors.gold.primary,
-    paddingVertical: spacing.sm,
+    backgroundColor: "#1C1917",
+    paddingVertical: spacing.sm + 2,
     paddingHorizontal: spacing.xl,
     borderRadius: borderRadius.full,
   },
   shopNowText: {
-    color: "#000",
+    color: "#FFFFFF",
     fontWeight: "bold",
     fontSize: 14,
   },

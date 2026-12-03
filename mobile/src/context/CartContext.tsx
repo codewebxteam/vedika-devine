@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useMemo } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useAuth } from "./AuthContext";
+import { navigationRef } from "../navigation/navigationRef";
 
 export interface CartProduct {
   id: string;
@@ -22,7 +24,7 @@ export interface CartItem {
 
 interface CartContextType {
   items: CartItem[];
-  addToCart: (product: CartProduct, quantity?: number) => void;
+  addToCart: (product: CartProduct, quantity?: number) => boolean;
   updateQuantity: (productId: string, quantity: number) => void;
   removeFromCart: (productId: string) => void;
   clearCart: () => void;
@@ -42,6 +44,7 @@ const FREE_SHIPPING_THRESHOLD = 499;
 const STANDARD_SHIPPING_FEE = 49;
 
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user } = useAuth();
   const [items, setItems] = useState<CartItem[]>([]);
   const [discount, setDiscount] = useState(0);
 
@@ -69,7 +72,14 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const addToCart = (product: CartProduct, quantity = 1) => {
+  const addToCart = (product: CartProduct, quantity = 1): boolean => {
+    if (!user) {
+      if (navigationRef.isReady()) {
+        navigationRef.navigate("Login", { reason: "cart" });
+      }
+      return false;
+    }
+
     const existingIndex = items.findIndex((i) => i.product.id === product.id);
     let updated: CartItem[];
     if (existingIndex > -1) {
@@ -79,6 +89,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       updated = [...items, { product, quantity }];
     }
     saveCart(updated);
+    return true;
   };
 
   const updateQuantity = (productId: string, newQty: number) => {

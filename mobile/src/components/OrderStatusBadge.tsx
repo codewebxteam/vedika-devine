@@ -11,34 +11,34 @@ export const OrderStatusBadge: React.FC<OrderStatusBadgeProps> = ({ status }) =>
     switch (status?.toLowerCase()) {
       case "delivered":
         return {
-          bg: COLORS.successBg,
-          border: COLORS.success,
-          text: "#6EE7B7",
+          bg: "#ECFDF5",
+          border: "#10B981",
+          text: "#065F46",
         };
       case "shipped":
         return {
-          bg: "rgba(59, 130, 246, 0.15)",
+          bg: "#EFF6FF",
           border: "#3B82F6",
-          text: "#93C5FD",
+          text: "#1D4ED8",
         };
       case "processing":
       case "confirmed":
         return {
-          bg: COLORS.goldDark,
-          border: COLORS.goldLight,
-          text: COLORS.goldLighter,
+          bg: "#FFFBEB",
+          border: "#F59E0B",
+          text: "#B45309",
         };
       case "cancelled":
         return {
-          bg: COLORS.errorBg,
-          border: COLORS.error,
-          text: "#FCA5A5",
+          bg: "#FEF2F2",
+          border: "#EF4444",
+          text: "#B91C1C",
         };
       default:
         return {
-          bg: COLORS.surface,
-          border: COLORS.border,
-          text: COLORS.textMuted,
+          bg: "#F5F5F4",
+          border: "#D6D3D1",
+          text: "#44403C",
         };
     }
   };

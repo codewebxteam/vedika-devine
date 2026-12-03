@@ -86,7 +86,7 @@ export const HomeScreen: React.FC = () => {
               activeOpacity={0.8}
             >
               <Text style={styles.heroPrimaryBtnText}>Explore Shop</Text>
-              <ArrowRight size={14} color="#000000" strokeWidth={3} />
+              <ArrowRight size={14} color="#FFFFFF" strokeWidth={3} />
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -103,17 +103,17 @@ export const HomeScreen: React.FC = () => {
         {/* 2. Trust Badges Row */}
         <View style={styles.trustRow}>
           <View style={styles.trustItem}>
-            <Truck size={14} color={COLORS.goldLight} />
+            <Truck size={14} color={COLORS.gold} />
             <Text style={styles.trustText}>Free Delivery ₹499+</Text>
           </View>
           <View style={styles.trustDivider} />
           <View style={styles.trustItem}>
-            <Flame size={14} color={COLORS.goldLight} />
+            <Flame size={14} color={COLORS.gold} />
             <Text style={styles.trustText}>Clean Smokeless Burn</Text>
           </View>
           <View style={styles.trustDivider} />
           <View style={styles.trustItem}>
-            <ShieldCheck size={14} color={COLORS.goldLight} />
+            <ShieldCheck size={14} color={COLORS.gold} />
             <Text style={styles.trustText}>Cash on Delivery</Text>
           </View>
         </View>
@@ -193,7 +193,7 @@ export const HomeScreen: React.FC = () => {
             activeOpacity={0.8}
           >
             <Text style={styles.dealerBtnText}>Explore Wholesale Cartons</Text>
-            <ArrowRight size={14} color="#000000" strokeWidth={2.5} />
+            <ArrowRight size={14} color="#FFFFFF" strokeWidth={2.5} />
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -216,24 +216,29 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.card,
     borderWidth: 1,
     borderColor: COLORS.borderGold,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 3,
   },
   tagBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "rgba(217, 119, 6, 0.15)",
+    backgroundColor: "#FEF3C7",
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: RADIUS.full,
     alignSelf: "flex-start",
     borderWidth: 1,
-    borderColor: "rgba(217, 119, 6, 0.3)",
+    borderColor: "#FDE68A",
     marginBottom: SPACING.sm,
   },
   tagText: {
     fontSize: 9,
     fontWeight: "800",
-    color: COLORS.goldLight,
+    color: COLORS.goldDark,
     letterSpacing: 0.5,
   },
   heroHeading: {
@@ -243,11 +248,11 @@ const styles = StyleSheet.create({
     lineHeight: 26,
   },
   heroHeadingGold: {
-    color: COLORS.goldLight,
+    color: COLORS.goldDark,
   },
   heroSubtext: {
     fontSize: 11,
-    color: COLORS.textMuted,
+    color: COLORS.textSecondary,
     lineHeight: 16,
     marginTop: SPACING.xs,
     marginBottom: SPACING.md,
@@ -258,7 +263,7 @@ const styles = StyleSheet.create({
   },
   heroPrimaryBtn: {
     flex: 1,
-    backgroundColor: COLORS.goldLight,
+    backgroundColor: "#1C1917",
     paddingVertical: SPACING.sm + 2,
     borderRadius: RADIUS.lg,
     flexDirection: "row",
@@ -267,13 +272,13 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   heroPrimaryBtnText: {
-    color: "#000000",
+    color: "#FFFFFF",
     fontWeight: "800",
     fontSize: 12,
   },
   heroSecondaryBtn: {
     paddingHorizontal: SPACING.md,
-    backgroundColor: COLORS.surface,
+    backgroundColor: "#FFFFFF",
     borderRadius: RADIUS.lg,
     flexDirection: "row",
     alignItems: "center",
@@ -291,7 +296,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: COLORS.cardSecondary,
+    backgroundColor: "#FFFFFF",
     marginHorizontal: SPACING.md,
     paddingVertical: SPACING.sm,
     paddingHorizontal: SPACING.md,
@@ -299,6 +304,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
     marginBottom: SPACING.md,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 1,
   },
   trustItem: {
     flexDirection: "row",
@@ -326,7 +336,7 @@ const styles = StyleSheet.create({
   sectionTag: {
     fontSize: 9,
     fontWeight: "800",
-    color: COLORS.goldLight,
+    color: COLORS.goldDark,
     letterSpacing: 1,
   },
   sectionTitle: {
@@ -342,7 +352,7 @@ const styles = StyleSheet.create({
   },
   viewAllText: {
     fontSize: 11,
-    color: COLORS.goldLight,
+    color: COLORS.goldDark,
     fontWeight: "700",
   },
   categoryScroll: {
@@ -359,6 +369,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
     position: "relative",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
   },
   categoryImage: {
     width: "100%",
@@ -369,7 +384,9 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: "rgba(12, 10, 9, 0.85)",
+    backgroundColor: "rgba(255, 255, 255, 0.94)",
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
     padding: 6,
   },
   categoryName: {
@@ -389,15 +406,20 @@ const styles = StyleSheet.create({
     margin: SPACING.md,
     padding: SPACING.lg,
     borderRadius: RADIUS.xl,
-    backgroundColor: COLORS.card,
+    backgroundColor: "#FFFBEB",
     borderWidth: 1,
-    borderColor: "rgba(217, 119, 6, 0.4)",
+    borderColor: "rgba(217, 119, 6, 0.3)",
     marginTop: SPACING.md,
+    shadowColor: "#D97706",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
   },
   dealerTag: {
     fontSize: 9,
     fontWeight: "800",
-    color: COLORS.goldLight,
+    color: COLORS.goldDark,
     letterSpacing: 1,
     marginBottom: 4,
   },
@@ -408,13 +430,13 @@ const styles = StyleSheet.create({
   },
   dealerSub: {
     fontSize: 11,
-    color: COLORS.textMuted,
+    color: COLORS.textSecondary,
     lineHeight: 16,
     marginTop: 4,
     marginBottom: SPACING.md,
   },
   dealerBtn: {
-    backgroundColor: COLORS.goldLight,
+    backgroundColor: "#1C1917",
     paddingVertical: SPACING.sm + 2,
     borderRadius: RADIUS.lg,
     flexDirection: "row",
@@ -423,7 +445,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   dealerBtnText: {
-    color: "#000000",
+    color: "#FFFFFF",
     fontWeight: "800",
     fontSize: 12,
   },

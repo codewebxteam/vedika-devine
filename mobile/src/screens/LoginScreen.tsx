@@ -8,9 +8,9 @@ import {
   TouchableOpacity,
   Alert,
 } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { Mail, Lock, Eye, EyeOff, LogIn, ArrowRight } from "lucide-react-native";
+import { Mail, Lock, Eye, EyeOff, LogIn, ArrowRight, Sparkles } from "lucide-react-native";
 import { useAuth } from "../context/AuthContext";
 import { colors, typography, spacing, borderRadius } from "../theme/colors";
 import { LuxuryHeader } from "../components/LuxuryHeader";
@@ -18,9 +18,12 @@ import { GoldButton } from "../components/GoldButton";
 import { RootStackParamList } from "../navigation/types";
 
 type LoginNavProp = NativeStackNavigationProp<RootStackParamList>;
+type LoginRouteProp = RouteProp<RootStackParamList, "Login">;
 
 export const LoginScreen: React.FC = () => {
   const navigation = useNavigation<LoginNavProp>();
+  const route = useRoute<LoginRouteProp>();
+  const { redirectTo, reason } = route.params || {};
   const { login } = useAuth();
 
   const [email, setEmail] = useState("");
@@ -39,7 +42,11 @@ export const LoginScreen: React.FC = () => {
     setErrorMessage("");
     try {
       await login(email.trim(), password);
-      navigation.goBack();
+      if (redirectTo === "Checkout") {
+        navigation.replace("Checkout");
+      } else {
+        navigation.goBack();
+      }
     } catch (err: any) {
       console.warn("Login failed:", err);
       let msg = "Invalid email or password. Please verify your credentials.";
@@ -71,6 +78,17 @@ export const LoginScreen: React.FC = () => {
           <Text style={styles.cardSub}>
             Sign in with your registered email and secure password.
           </Text>
+
+          {(reason === "cart" || reason === "checkout") && (
+            <View style={styles.noticeBanner}>
+              <Sparkles size={15} color={colors.gold.dark} />
+              <Text style={styles.noticeText}>
+                {reason === "checkout"
+                  ? "Please sign in or register first to place your order & receive your Order Tracking ID."
+                  : "Please sign in or register first to add items to your bag."}
+              </Text>
+            </View>
+          )}
 
           {errorMessage ? (
             <View style={styles.errorContainer}>
@@ -123,7 +141,7 @@ export const LoginScreen: React.FC = () => {
             <GoldButton
               title="Sign In to Account"
               loading={loading}
-              icon={<LogIn size={18} color="#000" />}
+              icon={<LogIn size={18} color="#FFFFFF" />}
               onPress={handleLogin}
             />
           </View>
@@ -132,7 +150,7 @@ export const LoginScreen: React.FC = () => {
         {/* Link to Register */}
         <View style={styles.footerRow}>
           <Text style={styles.footerText}>New to Vedika Divine?</Text>
-          <TouchableOpacity onPress={() => navigation.replace("Register")}>
+          <TouchableOpacity onPress={() => navigation.replace("Register", route.params)}>
             <Text style={styles.footerLink}>Create Royal Account</Text>
           </TouchableOpacity>
         </View>
@@ -180,6 +198,24 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 12,
     color: colors.status.error,
+  },
+  noticeBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#FEF3C7",
+    borderWidth: 1,
+    borderColor: "#FDE68A",
+    padding: spacing.sm,
+    borderRadius: borderRadius.sm,
+    marginBottom: spacing.md,
+  },
+  noticeText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.gold.dark,
+    lineHeight: 17,
   },
   formGroup: {
     marginBottom: spacing.md,

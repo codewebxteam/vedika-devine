@@ -1,13 +1,14 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { useRouter, usePathname } from "next/navigation";
 import { Product, CartItem } from "@backend/index";
 import { useAuth } from "./AuthContext";
 import { saveUserCart, getUserCart } from "@backend/index";
 
 interface CartContextType {
   items: CartItem[];
-  addToCart: (product: Product, quantity?: number) => void;
+  addToCart: (product: Product, quantity?: number) => boolean;
   removeFromCart: (productId: string) => void;
   updateQuantity: (productId: string, quantity: number) => void;
   clearCart: () => void;
@@ -19,7 +20,7 @@ interface CartContextType {
 
 const CartContext = createContext<CartContextType>({
   items: [],
-  addToCart: () => {},
+  addToCart: () => false,
   removeFromCart: () => {},
   updateQuantity: () => {},
   clearCart: () => {},
@@ -32,6 +33,8 @@ const CartContext = createContext<CartContextType>({
 const CART_STORAGE_KEY = "vedika_cart_items";
 
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const router = useRouter();
+  const pathname = usePathname();
   const [items, setItems] = useState<CartItem[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
@@ -84,7 +87,13 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [items, isLoaded, user]);
 
-  const addToCart = (product: Product, quantity = 1) => {
+  const addToCart = (product: Product, quantity = 1): boolean => {
+    if (!user) {
+      const target = pathname || "/shop";
+      router.push(`/auth/login?redirect=${encodeURIComponent(target)}&reason=cart`);
+      return false;
+    }
+
     setItems((prev) => {
       const existingIndex = prev.findIndex((i) => i.productId === product.id);
       if (existingIndex > -1) {
@@ -107,6 +116,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     });
     setIsCartDrawerOpen(true);
+    return true;
   };
 
   const removeFromCart = (productId: string) => {

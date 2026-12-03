@@ -147,7 +147,7 @@ const styles = StyleSheet.create({
   brandSubtitle: {
     fontSize: 8,
     fontWeight: "700",
-    color: COLORS.goldLight,
+    color: COLORS.goldDark,
     letterSpacing: 1,
   },
   center: {
@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
   },
   headerSubtitle: {
     fontSize: 10,
-    color: COLORS.goldLight,
+    color: COLORS.goldDark,
   },
   right: {
     flexDirection: "row",

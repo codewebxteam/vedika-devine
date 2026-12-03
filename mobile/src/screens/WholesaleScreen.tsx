@@ -132,7 +132,7 @@ export const WholesaleScreen: React.FC = () => {
               <Text style={styles.packSubtitle}>For High-Turnover Retail Stores & Distributors</Text>
             </View>
             <View style={[styles.moqPill, { backgroundColor: colors.gold.primary }]}>
-              <Text style={[styles.moqText, { color: "#000" }]}>BEST MARGIN</Text>
+              <Text style={[styles.moqText, { color: "#FFFFFF" }]}>BEST MARGIN</Text>
             </View>
           </View>
 
@@ -331,7 +331,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   openPosBtn: {
-    backgroundColor: colors.gold.primary,
+    backgroundColor: "#1C1917",
     paddingVertical: 6,
     paddingHorizontal: 12,
     borderRadius: borderRadius.sm,
@@ -339,6 +339,6 @@ const styles = StyleSheet.create({
   openPosText: {
     fontSize: 11,
     fontWeight: "bold",
-    color: "#000",
+    color: "#FFFFFF",
   },
 });

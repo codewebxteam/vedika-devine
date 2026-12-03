@@ -133,9 +133,9 @@ export const TrackOrderScreen: React.FC = () => {
               disabled={loading}
             >
               {loading ? (
-                <ActivityIndicator size="small" color="#000" />
+                <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
-                <Search size={18} color="#000" />
+                <Search size={18} color="#FFFFFF" />
               )}
             </TouchableOpacity>
           </View>
@@ -198,7 +198,7 @@ export const TrackOrderScreen: React.FC = () => {
                         >
                           <Icon
                             size={14}
-                            color={isDone ? "#000" : colors.text.muted}
+                            color={isDone ? "#FFFFFF" : colors.text.muted}
                           />
                         </View>
                         {idx < steps.length - 1 && (
@@ -325,7 +325,7 @@ const styles = StyleSheet.create({
   searchBtn: {
     width: 44,
     height: 44,
-    backgroundColor: colors.gold.primary,
+    backgroundColor: "#1C1917",
     borderRadius: borderRadius.sm,
     justifyContent: "center",
     alignItems: "center",

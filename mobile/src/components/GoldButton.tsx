@@ -33,14 +33,14 @@ export const GoldButton: React.FC<GoldButtonProps> = ({
 }) => {
   const getBackgroundColor = () => {
     if (variant === "whatsapp") return COLORS.whatsapp;
-    if (variant === "secondary") return COLORS.card;
-    return COLORS.goldLight;
+    if (variant === "secondary") return "#FFFFFF";
+    return "#1C1917";
   };
 
   const getTextColor = () => {
     if (variant === "whatsapp") return "#FFFFFF";
-    if (variant === "secondary") return COLORS.goldLight;
-    return "#000000";
+    if (variant === "secondary") return COLORS.goldDark;
+    return "#FFFFFF";
   };
 
   return (

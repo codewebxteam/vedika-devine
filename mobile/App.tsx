@@ -6,6 +6,7 @@ import { AuthProvider } from "./src/context/AuthContext";
 import { CartProvider } from "./src/context/CartContext";
 import { WishlistProvider } from "./src/context/WishlistContext";
 import { RootNavigator } from "./src/navigation/RootNavigator";
+import { navigationRef } from "./src/navigation/navigationRef";
 
 export default function App() {
   return (
@@ -13,8 +14,8 @@ export default function App() {
       <AuthProvider>
         <CartProvider>
           <WishlistProvider>
-            <NavigationContainer>
-              <StatusBar style="light" />
+            <NavigationContainer ref={navigationRef}>
+              <StatusBar style="dark" />
               <RootNavigator />
             </NavigationContainer>
           </WishlistProvider>

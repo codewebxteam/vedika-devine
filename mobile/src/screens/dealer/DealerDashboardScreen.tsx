@@ -149,7 +149,7 @@ export const DealerDashboardScreen: React.FC = () => {
             onPress={() => navigation.navigate("DealerPOS")}
           >
             <View style={styles.posBannerLeft}>
-              <Store size={26} color="#000" />
+              <Store size={26} color={colors.gold.primary} />
               <View>
                 <Text style={styles.posBannerTitle}>Book New Shop Order (Field POS)</Text>
                 <Text style={styles.posBannerSub}>
@@ -157,7 +157,7 @@ export const DealerDashboardScreen: React.FC = () => {
                 </Text>
               </View>
             </View>
-            <ArrowRight size={20} color="#000" />
+            <ArrowRight size={20} color="#FFFFFF" />
           </TouchableOpacity>
 
           {/* KPI Dashboard Cards */}
@@ -322,13 +322,13 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   backButton: {
-    backgroundColor: colors.gold.primary,
+    backgroundColor: "#1C1917",
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.xl,
     borderRadius: borderRadius.full,
   },
   backButtonText: {
-    color: "#000",
+    color: "#FFFFFF",
     fontWeight: "bold",
     fontSize: 14,
   },
@@ -336,10 +336,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: colors.gold.primary,
+    backgroundColor: "#1C1917",
     borderRadius: borderRadius.md,
     padding: spacing.md,
     marginBottom: spacing.md,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 5,
+    elevation: 3,
   },
   posBannerLeft: {
     flexDirection: "row",
@@ -350,11 +355,11 @@ const styles = StyleSheet.create({
   posBannerTitle: {
     fontSize: 14,
     fontWeight: "bold",
-    color: "#000",
+    color: "#FFFFFF",
   },
   posBannerSub: {
     fontSize: 11,
-    color: "#1c1917",
+    color: "#A8A29E",
     marginTop: 2,
   },
   kpiGrid: {

@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { CheckCircle, Package, ArrowRight, ShieldCheck, MapPin, Truck } from "lucide-react";
+import { CheckCircle, Package, ArrowRight, ShieldCheck, MapPin, Truck, Copy, Check } from "lucide-react";
 import { Order, getOrderById, formatCurrency } from "@backend/index";
 
 export default function OrderSuccessPage() {
@@ -11,6 +11,14 @@ export default function OrderSuccessPage() {
   const orderId = params?.id as string;
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
+  const [copied, setCopied] = useState(false);
+
+  const handleCopyOrderNumber = () => {
+    if (!order?.orderNumber) return;
+    navigator.clipboard.writeText(order.orderNumber);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
 
   useEffect(() => {
     if (!orderId) return;
@@ -45,9 +53,40 @@ export default function OrderSuccessPage() {
             Thank You! Your Sacred Order is Placed
           </h1>
           <p className="text-xs sm:text-sm text-stone-600 mt-2 max-w-lg mx-auto">
-            Thank you for shopping with Vedika Divine. Our Kushinagar unit has received your order and begun careful protective packaging for safe doorstep delivery.
+            Thank you for shopping with Vedika Divine. Use your Order Tracking ID below anytime to track live packaging and courier status.
           </p>
         </div>
+
+        {/* Prominent Copyable Order Tracking ID Banner */}
+        {order?.orderNumber && (
+          <div className="bg-amber-100/70 border border-amber-300 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="text-center sm:text-left">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-amber-800 block">
+                Your Order Tracking ID
+              </span>
+              <span className="font-mono text-lg sm:text-xl font-extrabold text-amber-950 tracking-wider">
+                {order.orderNumber}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleCopyOrderNumber}
+              className="px-4 py-2 rounded-xl bg-white border border-amber-300 hover:bg-amber-50 text-xs font-bold text-amber-950 flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              {copied ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  <span className="text-emerald-700">Copied!</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5 text-amber-700" />
+                  <span>Copy Order ID</span>
+                </>
+              )}
+            </button>
+          </div>
+        )}
 
         {/* Order Details Card */}
         {order && (
@@ -73,8 +112,17 @@ export default function OrderSuccessPage() {
                 <span className="text-[10px] text-stone-500 uppercase tracking-wider block">
                   Payment Mode
                 </span>
-                <span className="text-xs font-bold text-amber-900 bg-amber-100/80 px-2 py-0.5 rounded inline-block mt-0.5">
-                  {order.paymentMethod} (Pay upon arrival)
+                <span
+                  className={`text-xs font-bold px-2 py-0.5 rounded inline-block mt-0.5 ${
+                    order.paymentStatus === "Paid"
+                      ? "text-emerald-900 bg-emerald-100"
+                      : "text-amber-900 bg-amber-100/80"
+                  }`}
+                >
+                  {order.paymentMethod}{" "}
+                  {order.paymentStatus === "Paid"
+                    ? `(Paid Online${order.razorpayPaymentId ? ` • ${order.razorpayPaymentId}` : ""})`
+                    : "(Pay upon arrival)"}
                 </span>
               </div>
             </div>
@@ -125,20 +173,30 @@ export default function OrderSuccessPage() {
         )}
 
         {/* Action Buttons */}
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+          {order?.orderNumber && (
+            <Link
+              href={`/track-order?orderId=${encodeURIComponent(order.orderNumber)}`}
+              className="w-full sm:w-auto px-8 py-3.5 rounded-full bg-black hover:bg-stone-900 text-white font-bold text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-lg hover:scale-102"
+            >
+              <Truck className="w-4 h-4 text-amber-400" />
+              <span>Track Order Live</span>
+            </Link>
+          )}
+
           <Link
             href="/orders"
-            className="w-full sm:w-auto px-8 py-3.5 rounded-full bg-black hover:bg-stone-900 text-white font-bold text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-lg hover:scale-102"
+            className="w-full sm:w-auto px-7 py-3.5 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2"
           >
-            <Package className="w-4 h-4 text-amber-400" />
-            <span>Track in My Orders</span>
+            <Package className="w-4 h-4 text-amber-800" />
+            <span>My Orders</span>
           </Link>
 
           <Link
             href="/shop"
-            className="w-full sm:w-auto px-8 py-3.5 rounded-full border border-amber-300 hover:bg-amber-50 text-black font-semibold text-xs transition-colors"
+            className="w-full sm:w-auto px-7 py-3.5 rounded-full border border-amber-300 hover:bg-amber-50 text-black font-semibold text-xs transition-colors"
           >
-            Continue Browsing Catalog
+            Continue Shopping
           </Link>
         </div>
       </div>

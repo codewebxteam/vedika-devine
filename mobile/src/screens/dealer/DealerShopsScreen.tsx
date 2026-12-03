@@ -142,7 +142,7 @@ export const DealerShopsScreen: React.FC = () => {
           style={styles.addDukanBtn}
           onPress={() => navigation.navigate("DealerPOS", { initialShop: undefined })}
         >
-          <PlusCircle size={16} color="#000" />
+          <PlusCircle size={16} color="#FFFFFF" />
           <Text style={styles.addDukanText}>New Dukan</Text>
         </TouchableOpacity>
       </View>
@@ -243,7 +243,7 @@ export const DealerShopsScreen: React.FC = () => {
                   style={styles.repeatBtn}
                   onPress={() => navigation.navigate("DealerPOS", { initialShop: item })}
                 >
-                  <RotateCcw size={14} color="#000" />
+                  <RotateCcw size={14} color="#FFFFFF" />
                   <Text style={styles.repeatBtnText}>Repeat Order</Text>
                 </TouchableOpacity>
 
@@ -304,7 +304,7 @@ const styles = StyleSheet.create({
   addDukanBtn: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: colors.gold.primary,
+    backgroundColor: "#1C1917",
     paddingHorizontal: spacing.sm,
     height: 42,
     borderRadius: borderRadius.md,
@@ -313,7 +313,7 @@ const styles = StyleSheet.create({
   addDukanText: {
     fontSize: 12,
     fontWeight: "bold",
-    color: "#000",
+    color: "#FFFFFF",
   },
   loaderContainer: {
     flex: 1,
@@ -434,7 +434,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.gold.primary,
+    backgroundColor: "#1C1917",
     borderRadius: borderRadius.sm,
     paddingVertical: 7,
     gap: 4,
@@ -442,7 +442,7 @@ const styles = StyleSheet.create({
   repeatBtnText: {
     fontSize: 12,
     fontWeight: "bold",
-    color: "#000",
+    color: "#FFFFFF",
   },
   whatsAppBtn: {
     flexDirection: "row",
@@ -487,7 +487,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   firstOrderBtn: {
-    backgroundColor: colors.gold.primary,
+    backgroundColor: "#1C1917",
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.lg,
     borderRadius: borderRadius.full,
@@ -495,6 +495,6 @@ const styles = StyleSheet.create({
   firstOrderText: {
     fontSize: 13,
     fontWeight: "bold",
-    color: "#000",
+    color: "#FFFFFF",
   },
 });

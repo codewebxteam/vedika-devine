@@ -113,6 +113,6 @@ const styles = StyleSheet.create({
   badgeText: {
     fontSize: 9,
     fontWeight: "bold",
-    color: "#000",
+    color: "#FFFFFF",
   },
 });

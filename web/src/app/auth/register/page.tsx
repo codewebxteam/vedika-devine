@@ -1,16 +1,23 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, Suspense } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Flame, Lock, Mail, User, Phone, ArrowRight, AlertCircle, Sparkles, CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 
-export default function RegisterPage() {
+function RegisterContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirectParam = searchParams.get("redirect");
+  const reasonParam = searchParams.get("reason");
+  const safeRedirect =
+    redirectParam && redirectParam.startsWith("/") ? redirectParam : "/";
+
   const { register } = useAuth();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -29,8 +36,8 @@ export default function RegisterPage() {
     setLoading(true);
     setError("");
     try {
-      await register(email, password, name);
-      router.push("/");
+      await register(email, password, name, phone.trim() || undefined);
+      router.push(safeRedirect);
     } catch (err: any) {
       console.warn("Registration attempt failed:", err.code || err.message);
       setError(
@@ -68,6 +75,15 @@ export default function RegisterPage() {
             </p>
           </div>
 
+          {(reasonParam === "cart" || reasonParam === "checkout" || redirectParam) && (
+            <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-center gap-2.5 animate-in fade-in">
+              <Sparkles className="w-4 h-4 shrink-0 text-amber-600" />
+              <span>
+                Create your account once to save your Customer ID, add items to bag, checkout & track orders easily.
+              </span>
+            </div>
+          )}
+
           {error && (
             <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2.5 animate-in fade-in">
               <AlertCircle className="w-4 h-4 flex-shrink-0" />
@@ -91,6 +107,24 @@ export default function RegisterPage() {
                   className="w-full pl-10 pr-3.5 py-3 rounded-2xl border border-amber-200 bg-amber-50/20 text-xs text-stone-900 placeholder-stone-400 focus:outline-none focus:border-amber-500 focus:bg-white focus:ring-3 focus:ring-amber-500/15 transition-all"
                 />
                 <User className="w-4 h-4 text-stone-400 absolute left-3.5 top-3.5" />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-stone-700 mb-1.5">
+                Mobile Number *
+              </label>
+              <div className="relative">
+                <input
+                  type="tel"
+                  required
+                  maxLength={10}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value.replace(/[^0-9]/g, ""))}
+                  placeholder="10-digit mobile number"
+                  className="w-full pl-10 pr-3.5 py-3 rounded-2xl border border-amber-200 bg-amber-50/20 text-xs text-stone-900 placeholder-stone-400 focus:outline-none focus:border-amber-500 focus:bg-white focus:ring-3 focus:ring-amber-500/15 transition-all"
+                />
+                <Phone className="w-4 h-4 text-stone-400 absolute left-3.5 top-3.5" />
               </div>
             </div>
 
@@ -172,7 +206,11 @@ export default function RegisterPage() {
             <p className="text-xs text-stone-600">
               Already have an account?{" "}
               <Link
-                href="/auth/login"
+                href={
+                  redirectParam
+                    ? `/auth/login?redirect=${encodeURIComponent(safeRedirect)}${reasonParam ? `&reason=${encodeURIComponent(reasonParam)}` : ""}`
+                    : "/auth/login"
+                }
                 className="font-bold text-amber-800 hover:text-orange-700 hover:underline"
               >
                 Sign In
@@ -182,5 +220,19 @@ export default function RegisterPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-[85vh] flex items-center justify-center bg-[#FFFDF9]">
+          <div className="w-10 h-10 border-4 border-amber-500 border-t-transparent rounded-full animate-spin" />
+        </div>
+      }
+    >
+      <RegisterContent />
+    </Suspense>
   );
 }

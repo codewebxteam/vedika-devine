@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, Suspense } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Lock,
   Mail,
@@ -19,8 +19,14 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { resetPassword } from "@backend/index";
 
-export default function LoginPage() {
+function LoginContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirectParam = searchParams.get("redirect");
+  const reasonParam = searchParams.get("reason");
+  const safeRedirect =
+    redirectParam && redirectParam.startsWith("/") ? redirectParam : "/";
+
   const { login } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -36,7 +42,7 @@ export default function LoginPage() {
     setError("");
     try {
       await login(email, password);
-      router.push("/");
+      router.push(safeRedirect);
     } catch (err: any) {
       console.warn("Login attempt failed:", err.code || err.message);
       setError(
@@ -91,6 +97,18 @@ export default function LoginPage() {
             </p>
           </div>
         </div>
+
+        {/* Contextual Notice when redirected from Cart / Checkout */}
+        {(reasonParam === "cart" || reasonParam === "checkout" || redirectParam) && (
+          <div className="p-3.5 rounded-2xl bg-amber-950/70 border border-amber-500/40 text-amber-200 text-xs flex items-center gap-2.5 text-left animate-in fade-in">
+            <Sparkles className="w-5 h-5 shrink-0 text-amber-400" />
+            <span>
+              {reasonParam === "checkout"
+                ? "Please sign in or register to proceed to checkout and receive your Order Tracking ID."
+                : "Please sign in or register first to add items to your cart & place orders."}
+            </span>
+          </div>
+        )}
 
         {/* Error / Reset Alert */}
         {error && (
@@ -195,7 +213,11 @@ export default function LoginPage() {
           <p className="text-stone-400">
             Don&apos;t have an account yet?{" "}
             <Link
-              href="/auth/register"
+              href={
+                redirectParam
+                  ? `/auth/register?redirect=${encodeURIComponent(safeRedirect)}${reasonParam ? `&reason=${encodeURIComponent(reasonParam)}` : ""}`
+                  : "/auth/register"
+              }
               className="font-bold text-amber-400 hover:text-amber-300 hover:underline ml-1"
             >
               Register Here →
@@ -213,5 +235,19 @@ export default function LoginPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen w-full bg-[#0C0A09] flex items-center justify-center">
+          <div className="w-10 h-10 border-4 border-amber-500 border-t-transparent rounded-full animate-spin" />
+        </div>
+      }
+    >
+      <LoginContent />
+    </Suspense>
   );
 }

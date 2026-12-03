@@ -7,9 +7,9 @@ import {
   TextInput,
   TouchableOpacity,
 } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { User, Mail, Lock, Phone, UserPlus, Eye, EyeOff } from "lucide-react-native";
+import { User, Mail, Lock, Phone, UserPlus, Eye, EyeOff, Sparkles } from "lucide-react-native";
 import { useAuth } from "../context/AuthContext";
 import { colors, typography, spacing, borderRadius } from "../theme/colors";
 import { LuxuryHeader } from "../components/LuxuryHeader";
@@ -17,9 +17,12 @@ import { GoldButton } from "../components/GoldButton";
 import { RootStackParamList } from "../navigation/types";
 
 type RegisterNavProp = NativeStackNavigationProp<RootStackParamList>;
+type RegisterRouteProp = RouteProp<RootStackParamList, "Register">;
 
 export const RegisterScreen: React.FC = () => {
   const navigation = useNavigation<RegisterNavProp>();
+  const route = useRoute<RegisterRouteProp>();
+  const { redirectTo, reason } = route.params || {};
   const { register } = useAuth();
 
   const [displayName, setDisplayName] = useState("");
@@ -48,7 +51,11 @@ export const RegisterScreen: React.FC = () => {
     setErrorMessage("");
     try {
       await register(email.trim(), password, displayName.trim(), phoneNumber.trim());
-      navigation.goBack();
+      if (redirectTo === "Checkout") {
+        navigation.replace("Checkout");
+      } else {
+        navigation.goBack();
+      }
     } catch (err: any) {
       console.warn("Registration failed:", err);
       let msg = "Failed to create account. Please try again.";
@@ -78,6 +85,15 @@ export const RegisterScreen: React.FC = () => {
           <Text style={styles.cardSub}>
             Enjoy personalized orders, express COD checkout, and order tracking.
           </Text>
+
+          {(reason === "cart" || reason === "checkout") && (
+            <View style={styles.noticeBanner}>
+              <Sparkles size={15} color={colors.gold.dark} />
+              <Text style={styles.noticeText}>
+                Create your account to generate your Customer ID, add items to bag & track orders easily.
+              </Text>
+            </View>
+          )}
 
           {errorMessage ? (
             <View style={styles.errorContainer}>
@@ -161,7 +177,7 @@ export const RegisterScreen: React.FC = () => {
             <GoldButton
               title="Create Account"
               loading={loading}
-              icon={<UserPlus size={18} color="#000" />}
+              icon={<UserPlus size={18} color="#FFFFFF" />}
               onPress={handleRegister}
             />
           </View>
@@ -170,7 +186,7 @@ export const RegisterScreen: React.FC = () => {
         {/* Link to Login */}
         <View style={styles.footerRow}>
           <Text style={styles.footerText}>Already have an account?</Text>
-          <TouchableOpacity onPress={() => navigation.replace("Login")}>
+          <TouchableOpacity onPress={() => navigation.replace("Login", route.params)}>
             <Text style={styles.footerLink}>Sign In Here</Text>
           </TouchableOpacity>
         </View>
@@ -219,6 +235,24 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 12,
     color: colors.status.error,
+  },
+  noticeBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#FEF3C7",
+    borderWidth: 1,
+    borderColor: "#FDE68A",
+    padding: spacing.sm,
+    borderRadius: borderRadius.sm,
+    marginBottom: spacing.md,
+  },
+  noticeText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.gold.dark,
+    lineHeight: 17,
   },
   formGroup: {
     marginBottom: spacing.md,

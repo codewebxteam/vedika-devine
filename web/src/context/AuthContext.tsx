@@ -32,7 +32,7 @@ interface AuthContextType {
   isCustomer: boolean;
   loading: boolean;
   login: (email: string, pass: string) => Promise<void>;
-  register: (email: string, pass: string, name: string) => Promise<void>;
+  register: (email: string, pass: string, name: string, phoneNumber?: string) => Promise<void>;
   registerAdmin: (email: string, pass: string, name: string) => Promise<UserProfile>;
   resetPasswordLink: (email: string) => Promise<void>;
   registerDealer: (data: DealerRegistrationData) => Promise<UserProfile>;
@@ -104,8 +104,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await fetchProfile(loggedUser.uid, loggedUser);
   };
 
-  const register = async (email: string, pass: string, name: string) => {
-    const userProfile = await apiRegisterUser(email, pass, name);
+  const register = async (email: string, pass: string, name: string, phoneNumber?: string) => {
+    const userProfile = await apiRegisterUser(email, pass, name, phoneNumber);
     setProfile(userProfile);
   };
 

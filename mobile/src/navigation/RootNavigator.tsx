@@ -2,6 +2,7 @@ import React from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { RootStackParamList } from "./types";
 import { BottomTabNavigator } from "./BottomTabNavigator";
+import { colors } from "../theme/colors";
 import { ProductDetailScreen } from "../screens/ProductDetailScreen";
 import { CheckoutScreen } from "../screens/CheckoutScreen";
 import { OrderSuccessScreen } from "../screens/OrderSuccessScreen";
@@ -27,7 +28,7 @@ export const RootNavigator: React.FC = () => {
       screenOptions={{
         headerShown: false,
         animation: "slide_from_right",
-        contentStyle: { backgroundColor: "#0C0A09" },
+        contentStyle: { backgroundColor: colors.background.primary },
       }}
     >
       <Stack.Screen name="MainTabs" component={BottomTabNavigator} />

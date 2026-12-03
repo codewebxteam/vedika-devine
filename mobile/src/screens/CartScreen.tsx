@@ -12,6 +12,7 @@ import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Trash2, Plus, Minus, ShoppingBag, Truck, ArrowRight, Sparkles } from "lucide-react-native";
 import { useCart } from "../context/CartContext";
+import { useAuth } from "../context/AuthContext";
 import { colors, typography, spacing, borderRadius } from "../theme/colors";
 import { formatCurrency } from "@vedika/backend";
 import { LuxuryHeader } from "../components/LuxuryHeader";
@@ -22,6 +23,7 @@ type CartNavProp = NativeStackNavigationProp<RootStackParamList>;
 
 export const CartScreen: React.FC = () => {
   const navigation = useNavigation<CartNavProp>();
+  const { user } = useAuth();
   const {
     items,
     updateQuantity,
@@ -64,7 +66,7 @@ export const CartScreen: React.FC = () => {
             style={styles.exploreButton}
             onPress={() => navigation.navigate("MainTabs", { screen: "ShopTab" } as any)}
           >
-            <Sparkles size={16} color="#000" />
+            <Sparkles size={16} color="#FFFFFF" />
             <Text style={styles.exploreButtonText}>Explore Pooja Samagri</Text>
           </TouchableOpacity>
         </View>
@@ -170,7 +172,7 @@ export const CartScreen: React.FC = () => {
             </View>
 
             <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>Delivery (Standard COD)</Text>
+              <Text style={styles.summaryLabel}>Delivery (Standard Shipping)</Text>
               <Text
                 style={[
                   styles.summaryValue,
@@ -193,9 +195,15 @@ export const CartScreen: React.FC = () => {
 
             <View style={styles.checkoutBtnWrapper}>
               <GoldButton
-                title="Proceed to Royal Checkout"
-                icon={<ArrowRight size={18} color="#000" />}
-                onPress={() => navigation.navigate("Checkout")}
+                title={user ? "Proceed to Royal Checkout" : "Sign In & Checkout"}
+                icon={<ArrowRight size={18} color="#FFFFFF" />}
+                onPress={() => {
+                  if (!user) {
+                    navigation.navigate("Login", { redirectTo: "Checkout", reason: "checkout" });
+                  } else {
+                    navigation.navigate("Checkout");
+                  }
+                }}
               />
             </View>
           </View>
@@ -244,8 +252,8 @@ const styles = StyleSheet.create({
   exploreButton: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: colors.gold.primary,
-    paddingVertical: spacing.sm,
+    backgroundColor: "#1C1917",
+    paddingVertical: spacing.sm + 2,
     paddingHorizontal: spacing.xl,
     borderRadius: borderRadius.full,
     gap: spacing.xs,
@@ -253,7 +261,7 @@ const styles = StyleSheet.create({
   exploreButtonText: {
     fontSize: 14,
     fontWeight: "bold",
-    color: "#000",
+    color: "#FFFFFF",
   },
   shippingNotice: {
     backgroundColor: colors.background.secondary,

@@ -293,7 +293,18 @@ export default function OrdersPage() {
                           {formatDate(order.createdAt)}
                         </span>
                         <span>•</span>
-                        <span>Payment: {order.paymentMethod}</span>
+                        <span>
+                          Payment: {order.paymentMethod}{" "}
+                          <strong
+                            className={
+                              order.paymentStatus === "Paid"
+                                ? "text-emerald-700"
+                                : "text-amber-800"
+                            }
+                          >
+                            ({order.paymentStatus || "Pending"})
+                          </strong>
+                        </span>
                       </div>
                     </div>
 

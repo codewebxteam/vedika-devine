@@ -36,22 +36,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm - 2,
     borderRadius: RADIUS.full,
-    backgroundColor: COLORS.card,
+    backgroundColor: "#FFFFFF",
     borderWidth: 1,
     borderColor: COLORS.border,
     marginRight: SPACING.sm,
   },
   chipActive: {
     backgroundColor: COLORS.gold,
-    borderColor: COLORS.goldLight,
+    borderColor: COLORS.gold,
   },
   text: {
     fontSize: 11,
     fontWeight: "600",
-    color: COLORS.textMuted,
+    color: COLORS.textSecondary,
   },
   textActive: {
-    color: "#000000",
+    color: "#FFFFFF",
     fontWeight: "800",
   },
 });

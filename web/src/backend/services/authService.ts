@@ -33,7 +33,8 @@ const isAuthorizedAdminEmail = (email?: string | null): boolean => {
  */
 export const ensureUserDocumentInFirestore = async (
   firebaseUser: FirebaseUser,
-  customDisplayName?: string
+  customDisplayName?: string,
+  customPhoneNumber?: string
 ): Promise<UserProfile> => {
   const docRef = doc(db, COLLECTIONS.USERS, firebaseUser.uid);
   const isAdminEmail = isAuthorizedAdminEmail(firebaseUser.email);
@@ -59,7 +60,7 @@ export const ensureUserDocumentInFirestore = async (
     email: firebaseUser.email,
     displayName: customDisplayName || firebaseUser.displayName || (isAdminEmail ? "Vedika Administrator" : "Valued Customer"),
     photoURL: firebaseUser.photoURL || null,
-    phoneNumber: firebaseUser.phoneNumber || null,
+    phoneNumber: customPhoneNumber?.trim() || firebaseUser.phoneNumber || null,
     role: isAdminEmail ? "admin" : "customer",
     addresses: [],
     createdAt: Date.now(),
@@ -78,7 +79,8 @@ export const ensureUserDocumentInFirestore = async (
 export const registerUser = async (
   email: string,
   pass: string,
-  displayName: string
+  displayName: string,
+  phoneNumber?: string
 ): Promise<UserProfile> => {
   const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
   const firebaseUser = userCredential.user;
@@ -89,7 +91,7 @@ export const registerUser = async (
     console.warn("Could not set displayName on auth user:", e);
   }
 
-  return await ensureUserDocumentInFirestore(firebaseUser, displayName);
+  return await ensureUserDocumentInFirestore(firebaseUser, displayName, phoneNumber);
 };
 
 export const registerAdminUser = async (

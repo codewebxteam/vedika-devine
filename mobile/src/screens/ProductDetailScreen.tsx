@@ -30,6 +30,7 @@ import { getProductById, Product, formatCurrency } from "@vedika/backend";
 import { colors, typography, spacing, borderRadius } from "../theme/colors";
 import { useCart } from "../context/CartContext";
 import { useWishlist } from "../context/WishlistContext";
+import { useAuth } from "../context/AuthContext";
 import { LuxuryHeader } from "../components/LuxuryHeader";
 import { GoldButton } from "../components/GoldButton";
 import { RootStackParamList } from "../navigation/types";
@@ -42,6 +43,7 @@ export const ProductDetailScreen: React.FC = () => {
   const navigation = useNavigation<DetailNavProp>();
   const { productId } = route.params;
 
+  const { user } = useAuth();
   const { addToCart } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
 
@@ -77,14 +79,21 @@ export const ProductDetailScreen: React.FC = () => {
 
   const handleAddToCart = () => {
     if (!product) return;
-    addToCart(product, quantity);
+    const added = addToCart(product, quantity);
+    if (!added) return;
     Alert.alert("Added to Bag", `${quantity}x ${product.name} has been added to your shopping bag.`);
   };
 
   const handleBuyNow = () => {
     if (!product) return;
-    addToCart(product, quantity);
-    navigation.navigate("Checkout");
+    if (!user) {
+      navigation.navigate("Login", { redirectTo: "Checkout", reason: "checkout" });
+      return;
+    }
+    const added = addToCart(product, quantity);
+    if (added) {
+      navigation.navigate("Checkout");
+    }
   };
 
   if (loading) {
@@ -183,7 +192,7 @@ export const ProductDetailScreen: React.FC = () => {
         <View style={styles.detailsCard}>
           <View style={styles.ratingRow}>
             <View style={styles.starBadge}>
-              <Star size={14} color="#000" fill="#000" />
+              <Star size={14} color="#FFFFFF" fill="#FFFFFF" />
               <Text style={styles.starText}>{product.rating?.toFixed(1) || "4.9"}</Text>
             </View>
             <Text style={styles.ratingCount}>
@@ -196,7 +205,7 @@ export const ProductDetailScreen: React.FC = () => {
           </View>
 
           <Text style={styles.productTitle}>{product.name}</Text>
-          <Text style={styles.subtitle}>{product.shortDescription || "Hand-Poured Soy Wax Luxury"}</Text>
+          <Text style={styles.subtitle}>{product.shortDescription || "Pure Sacred Pooja Essentials"}</Text>
 
           {/* Pricing Row */}
           <View style={styles.priceRow}>
@@ -326,7 +335,7 @@ export const ProductDetailScreen: React.FC = () => {
 
           <View style={styles.buyNowWrapper}>
             <GoldButton
-              title="Buy Now (COD)"
+              title="Buy Now"
               onPress={handleBuyNow}
             />
           </View>
@@ -390,9 +399,16 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: borderRadius.full,
-    backgroundColor: "rgba(12, 10, 9, 0.75)",
+    backgroundColor: "rgba(255, 255, 255, 0.92)",
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
     justifyContent: "center",
     alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 3,
   },
   discountBadge: {
     position: "absolute",
@@ -405,7 +421,7 @@ const styles = StyleSheet.create({
   },
   discountText: {
     fontSize: typography.caption.fontSize,
-    color: "#000",
+    color: "#FFFFFF",
     fontWeight: "bold",
   },
   thumbStrip: {
@@ -451,7 +467,7 @@ const styles = StyleSheet.create({
   starText: {
     fontSize: 12,
     fontWeight: "bold",
-    color: "#000",
+    color: "#FFFFFF",
   },
   ratingCount: {
     fontSize: 12,
@@ -642,16 +658,16 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: colors.gold.primary,
+    borderColor: colors.border.gold,
     borderRadius: borderRadius.md,
     paddingVertical: spacing.sm,
     gap: 6,
-    backgroundColor: colors.gold.surface,
+    backgroundColor: colors.gold.lighter,
   },
   addToCartText: {
     fontSize: 13,
     fontWeight: "bold",
-    color: colors.gold.primary,
+    color: colors.gold.dark,
   },
   buyNowWrapper: {
     flex: 1.2,

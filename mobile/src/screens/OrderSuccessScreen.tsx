@@ -30,7 +30,7 @@ type SuccessNavProp = NativeStackNavigationProp<RootStackParamList>;
 export const OrderSuccessScreen: React.FC = () => {
   const route = useRoute<SuccessRouteProp>();
   const navigation = useNavigation<SuccessNavProp>();
-  const { orderNumber, total, paymentMethod, shopPhone, shopName } = route.params;
+  const { orderNumber, total, paymentMethod, paymentStatus, razorpayPaymentId, shopPhone, shopName } = route.params;
 
   const handleOpenWhatsAppConfirmation = () => {
     const text = encodeURIComponent(
@@ -66,15 +66,17 @@ export const OrderSuccessScreen: React.FC = () => {
           </View>
           <Text style={styles.greetingTitle}>Sacred Order Confirmed</Text>
           <Text style={styles.greetingSubtitle}>
-            Your sacred pooja essentials are being hand-packaged with exquisite Vedic care.
+            Your sacred pooja essentials are being packaged with Vedic care. Use your Order ID below to track live delivery.
           </Text>
         </View>
 
         {/* Order Details Card */}
         <View style={styles.card}>
           <View style={styles.orderNumberRow}>
-            <Text style={styles.label}>ORDER NUMBER</Text>
-            <Text style={styles.orderNumber}>{orderNumber}</Text>
+            <Text style={styles.label}>YOUR ORDER TRACKING ID</Text>
+            <Text style={styles.orderNumber} selectable>
+              {orderNumber}
+            </Text>
           </View>
 
           <View style={styles.divider} />
@@ -105,14 +107,21 @@ export const OrderSuccessScreen: React.FC = () => {
             </View>
             <View style={styles.infoTextWrapper}>
               <Text style={styles.infoLabel}>Payment Mode</Text>
-              <Text style={styles.infoValue}>{paymentMethod}</Text>
+              <Text style={styles.infoValue}>
+                {paymentMethod} {paymentStatus === "Paid" ? "(Paid Online)" : ""}
+              </Text>
+              {razorpayPaymentId ? (
+                <Text style={styles.infoLabel}>Payment ID: {razorpayPaymentId}</Text>
+              ) : null}
             </View>
           </View>
 
           <View style={styles.divider} />
 
           <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>Total Amount Payable</Text>
+            <Text style={styles.totalLabel}>
+              {paymentStatus === "Paid" ? "Total Paid" : "Total Amount Payable"}
+            </Text>
             <Text style={styles.totalValue}>{formatCurrency(total)}</Text>
           </View>
         </View>
@@ -141,7 +150,7 @@ export const OrderSuccessScreen: React.FC = () => {
         <View style={styles.homeBtnWrapper}>
           <GoldButton
             title="Return to Sanctuary"
-            icon={<Home size={18} color="#000" />}
+            icon={<Home size={18} color="#FFFFFF" />}
             onPress={() => navigation.navigate("MainTabs", { screen: "HomeTab" } as any)}
           />
         </View>

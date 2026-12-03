@@ -26,7 +26,8 @@ export const WishlistScreen: React.FC = () => {
   const { addToCart } = useCart();
 
   const handleMoveToCart = (product: any) => {
-    addToCart(product, 1);
+    const added = addToCart(product, 1);
+    if (!added) return;
     removeFromWishlist(product.id);
     Alert.alert("Moved to Bag", `${product.name} has been added to your shopping bag.`);
   };
@@ -53,7 +54,7 @@ export const WishlistScreen: React.FC = () => {
             style={styles.exploreBtn}
             onPress={() => navigation.navigate("MainTabs", { screen: "ShopTab" } as any)}
           >
-            <Sparkles size={16} color="#000" />
+            <Sparkles size={16} color="#FFFFFF" />
             <Text style={styles.exploreBtnText}>Discover Pooja Samagri</Text>
           </TouchableOpacity>
         </View>
@@ -104,7 +105,7 @@ export const WishlistScreen: React.FC = () => {
                   style={styles.moveBtn}
                   onPress={() => handleMoveToCart(item)}
                 >
-                  <ShoppingBag size={14} color="#000" />
+                  <ShoppingBag size={14} color="#FFFFFF" />
                   <Text style={styles.moveBtnText}>Move to Bag</Text>
                 </TouchableOpacity>
               </View>
@@ -175,8 +176,8 @@ const styles = StyleSheet.create({
   exploreBtn: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: colors.gold.primary,
-    paddingVertical: spacing.sm,
+    backgroundColor: "#1C1917",
+    paddingVertical: spacing.sm + 2,
     paddingHorizontal: spacing.xl,
     borderRadius: borderRadius.full,
     gap: spacing.xs,
@@ -184,7 +185,7 @@ const styles = StyleSheet.create({
   exploreBtnText: {
     fontSize: 14,
     fontWeight: "bold",
-    color: "#000",
+    color: "#FFFFFF",
   },
   card: {
     flexDirection: "row",
@@ -230,15 +231,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.gold.primary,
+    backgroundColor: "#1C1917",
     borderRadius: borderRadius.sm,
-    paddingVertical: 6,
+    paddingVertical: 7,
     gap: 4,
   },
   moveBtnText: {
     fontSize: 12,
     fontWeight: "bold",
-    color: "#000",
+    color: "#FFFFFF",
   },
   clearAllBtn: {
     alignSelf: "center",

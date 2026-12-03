@@ -12,6 +12,8 @@ import {
   Phone,
   User,
   Banknote,
+  CreditCard,
+  ShieldCheck,
   AlertCircle,
   Truck,
   Sparkles,
@@ -53,10 +55,32 @@ const INDIAN_STATES = [
   "Other",
 ];
 
+const loadRazorpayScript = (): Promise<boolean> => {
+  return new Promise((resolve) => {
+    if (typeof window !== "undefined" && (window as any).Razorpay) {
+      resolve(true);
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.async = true;
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+};
+
 export default function CheckoutPage() {
   const router = useRouter();
   const { items, subtotal, clearCart } = useCart();
-  const { user, profile } = useAuth();
+  const { user, profile, loading: authLoading } = useAuth();
+
+  // Redirect unauthenticated users to Login so every order is tied to a real User ID
+  useEffect(() => {
+    if (!authLoading && !user) {
+      router.replace("/auth/login?redirect=%2Fcheckout&reason=checkout");
+    }
+  }, [authLoading, user, router]);
 
   // Form Fields
   const [fullName, setFullName] = useState(profile?.displayName || "");
@@ -69,7 +93,7 @@ export default function CheckoutPage() {
   const [showExtraFields, setShowExtraFields] = useState(false);
   const [deliveryNote, setDeliveryNote] = useState("");
 
-  const [paymentMethod] = useState<PaymentMethod>(PAYMENT_METHODS.COD as PaymentMethod);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(PAYMENT_METHODS.COD as PaymentMethod);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -93,6 +117,38 @@ export default function CheckoutPage() {
 
   const shippingFee = subtotal >= APP_CONFIG.FREE_SHIPPING_THRESHOLD ? 0 : APP_CONFIG.SHIPPING_FEE;
   const totalAmount = subtotal + shippingFee;
+
+  // Require Login before allowing Checkout
+  if (authLoading || !user) {
+    return (
+      <div className="max-w-md mx-auto py-24 text-center px-4 space-y-4">
+        <div className="w-16 h-16 rounded-full bg-amber-50 text-amber-700 flex items-center justify-center mx-auto border border-amber-200">
+          <User className="w-8 h-8" />
+        </div>
+        <h2 className="font-serif text-2xl font-bold text-stone-900">
+          Sign In Required for Checkout
+        </h2>
+        <p className="text-xs text-stone-600 leading-relaxed">
+          Please sign in or register an account so we can generate your User ID and share your Order Tracking ID.
+        </p>
+        <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
+          <Link
+            href="/auth/login?redirect=%2Fcheckout&reason=checkout"
+            className="inline-flex items-center justify-center gap-2 px-7 py-3 rounded-full bg-[#1A120B] text-white font-bold text-xs uppercase tracking-wider"
+          >
+            <span>Sign In</span>
+            <ArrowRight className="w-4 h-4 text-amber-400" />
+          </Link>
+          <Link
+            href="/auth/register?redirect=%2Fcheckout&reason=checkout"
+            className="inline-flex items-center justify-center gap-2 px-7 py-3 rounded-full border border-amber-400 text-stone-900 font-bold text-xs uppercase tracking-wider"
+          >
+            <span>Create Account</span>
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   // Empty cart view
   if (items.length === 0) {
@@ -119,6 +175,11 @@ export default function CheckoutPage() {
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage("");
+
+    if (!user) {
+      router.push("/auth/login?redirect=%2Fcheckout&reason=checkout");
+      return;
+    }
 
     const cleanPhone = phone.replace(/[^0-9]/g, "");
     if (cleanPhone.length < 10) {
@@ -152,9 +213,14 @@ export default function CheckoutPage() {
         ? `${street.trim()} (Note: ${deliveryNote.trim()})`
         : street.trim();
 
-      const newOrder = await createOrder({
-        userId: user ? user.uid : `guest-${Date.now()}`,
-        userEmail: email.trim() || `${cleanPhone}@vedikadivine.guest`,
+      const buildOrderPayload = (extra?: {
+        paymentStatus: "Pending" | "Paid";
+        razorpayOrderId?: string;
+        razorpayPaymentId?: string;
+        razorpaySignature?: string;
+      }) => ({
+        userId: user.uid,
+        userEmail: user.email || email.trim() || `${cleanPhone}@vedikadivine.com`,
         items: orderItems,
         subtotal,
         shippingFee,
@@ -168,16 +234,123 @@ export default function CheckoutPage() {
           state: stateName,
           pincode: cleanPincode,
         },
-        paymentMethod: PAYMENT_METHODS.COD,
-        paymentStatus: "Pending",
+        paymentMethod,
+        paymentStatus: extra?.paymentStatus || "Pending",
+        ...(extra?.razorpayOrderId ? { razorpayOrderId: extra.razorpayOrderId } : {}),
+        ...(extra?.razorpayPaymentId ? { razorpayPaymentId: extra.razorpayPaymentId } : {}),
+        ...(extra?.razorpaySignature ? { razorpaySignature: extra.razorpaySignature } : {}),
       });
 
-      clearCart();
-      router.push(`/order-success/${newOrder.id}`);
+      if (paymentMethod === PAYMENT_METHODS.COD) {
+        const newOrder = await createOrder(buildOrderPayload({ paymentStatus: "Pending" }));
+        clearCart();
+        router.push(`/order-success/${newOrder.id}`);
+        return;
+      }
+
+      // Online Payment via Razorpay Standard Checkout SDK
+      // Order is ONLY placed in database AFTER Razorpay payment & signature verification succeed.
+      const sdkLoaded = await loadRazorpayScript();
+      if (!sdkLoaded || !(window as any).Razorpay) {
+        throw new Error("Unable to load Razorpay Checkout SDK. Please check your internet connection.");
+      }
+
+      const rzpRes = await fetch("/api/razorpay/create-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          amount: totalAmount,
+          receipt: `vd_${cleanPhone}_${Date.now()}`.slice(0, 40),
+          notes: {
+            customerName: fullName.trim(),
+            phone: cleanPhone,
+            city: city.trim(),
+          },
+        }),
+      });
+
+      const rzpOrderData = await rzpRes.json();
+      if (!rzpRes.ok || !rzpOrderData?.orderId) {
+        throw new Error(rzpOrderData?.error || "Failed to initialize Razorpay payment.");
+      }
+
+      const rzp = new (window as any).Razorpay({
+        key: rzpOrderData.keyId,
+        amount: rzpOrderData.amount,
+        currency: rzpOrderData.currency,
+        name: "Vedika Divine",
+        description: `Sacred Pooja Samagri (${items.length} item${items.length > 1 ? "s" : ""})`,
+        image: "https://www.vedikadivine.com/icon-192x192.png",
+        order_id: rzpOrderData.orderId,
+        prefill: {
+          name: fullName.trim(),
+          email: email.trim() || undefined,
+          contact: `+91${cleanPhone}`,
+        },
+        notes: {
+          shippingCity: city.trim(),
+          pincode: cleanPincode,
+        },
+        theme: {
+          color: "#D97706",
+        },
+        modal: {
+          ondismiss: () => {
+            setIsSubmitting(false);
+            setErrorMessage("Payment was cancelled. Your order has not been placed.");
+          },
+        },
+        handler: async (response: {
+          razorpay_payment_id: string;
+          razorpay_order_id: string;
+          razorpay_signature: string;
+        }) => {
+          try {
+            const verifyRes = await fetch("/api/razorpay/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(response),
+            });
+            const verifyData = await verifyRes.json();
+
+            if (!verifyRes.ok || !verifyData?.verified) {
+              throw new Error(verifyData?.error || "Razorpay payment signature verification failed.");
+            }
+
+            const newOrder = await createOrder(
+              buildOrderPayload({
+                paymentStatus: "Paid",
+                razorpayOrderId: response.razorpay_order_id,
+                razorpayPaymentId: response.razorpay_payment_id,
+                razorpaySignature: response.razorpay_signature,
+              })
+            );
+
+            clearCart();
+            router.push(`/order-success/${newOrder.id}`);
+          } catch (verifyErr: any) {
+            console.error("Payment verification / order creation error:", verifyErr);
+            setErrorMessage(
+              verifyErr?.message ||
+                "Payment verification failed. No order was confirmed."
+            );
+            setIsSubmitting(false);
+          }
+        },
+      });
+
+      rzp.on("payment.failed", (failedResp: any) => {
+        setIsSubmitting(false);
+        setErrorMessage(
+          failedResp?.error?.description ||
+            "Payment failed. Your order has not been placed."
+        );
+      });
+
+      rzp.open();
     } catch (err: any) {
       console.error("Order error:", err);
       setErrorMessage(err.message || "Failed to place order. Please try again.");
-    } finally {
       setIsSubmitting(false);
     }
   };
@@ -196,8 +369,14 @@ export default function CheckoutPage() {
           </Link>
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-stone-900 font-serif">Checkout</span>
-            <span className="text-[10px] uppercase font-bold text-emerald-800 bg-emerald-100/80 px-2 py-0.5 rounded-full">
-              Cash On Delivery
+            <span
+              className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-full ${
+                paymentMethod === PAYMENT_METHODS.COD
+                  ? "text-emerald-800 bg-emerald-100/80"
+                  : "text-amber-900 bg-amber-100/90"
+              }`}
+            >
+              {paymentMethod === PAYMENT_METHODS.COD ? "Cash On Delivery" : "Razorpay Secure"}
             </span>
           </div>
         </div>
@@ -404,24 +583,69 @@ export default function CheckoutPage() {
             </div>
           </div>
 
-          {/* 2. Payment Method Card (Cut to cut) */}
+          {/* 2. Payment Method Card */}
           <div className="bg-white rounded-2xl border border-stone-200/90 p-5 sm:p-6 shadow-xs space-y-3">
-            <div className="flex items-center gap-2 border-b border-stone-100 pb-3">
-              <Banknote className="w-4 h-4 text-amber-700" />
-              <h2 className="font-serif font-bold text-sm sm:text-base text-stone-900">
-                Payment Method
-              </h2>
+            <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+              <div className="flex items-center gap-2">
+                <CreditCard className="w-4 h-4 text-amber-700" />
+                <h2 className="font-serif font-bold text-sm sm:text-base text-stone-900">
+                  Payment Method
+                </h2>
+              </div>
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                100% Secure
+              </span>
             </div>
 
-            {/* COD Option (Active) */}
-            <div className="p-3.5 rounded-xl border-2 border-amber-600 bg-amber-50/50 flex items-center justify-between">
+            {/* Online Payment Option (Razorpay SDK) */}
+            <div
+              onClick={() => setPaymentMethod(PAYMENT_METHODS.UPI as PaymentMethod)}
+              className={`p-3.5 rounded-xl flex items-center justify-between cursor-pointer transition-all ${
+                paymentMethod === PAYMENT_METHODS.UPI
+                  ? "border-2 border-amber-600 bg-amber-50/60 shadow-xs"
+                  : "border border-stone-200 bg-white hover:border-amber-300"
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <input
+                  type="radio"
+                  id="online-razorpay"
+                  name="pay_mode"
+                  checked={paymentMethod === PAYMENT_METHODS.UPI}
+                  onChange={() => setPaymentMethod(PAYMENT_METHODS.UPI as PaymentMethod)}
+                  className="w-4 h-4 accent-amber-600 cursor-pointer"
+                />
+                <label htmlFor="online-razorpay" className="cursor-pointer">
+                  <span className="font-bold text-stone-900 text-xs sm:text-sm block">
+                    Online Payment (UPI / Cards / NetBanking)
+                  </span>
+                  <span className="text-[11px] text-stone-600 block mt-0.5">
+                    Instant payment via Razorpay • GPay, PhonePe, Paytm, Cards
+                  </span>
+                </label>
+              </div>
+              <span className="text-[10px] font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-md shrink-0">
+                Razorpay
+              </span>
+            </div>
+
+            {/* COD Option */}
+            <div
+              onClick={() => setPaymentMethod(PAYMENT_METHODS.COD as PaymentMethod)}
+              className={`p-3.5 rounded-xl flex items-center justify-between cursor-pointer transition-all ${
+                paymentMethod === PAYMENT_METHODS.COD
+                  ? "border-2 border-amber-600 bg-amber-50/60 shadow-xs"
+                  : "border border-stone-200 bg-white hover:border-amber-300"
+              }`}
+            >
               <div className="flex items-center gap-3">
                 <input
                   type="radio"
                   id="cod-active"
                   name="pay_mode"
-                  checked={true}
-                  readOnly
+                  checked={paymentMethod === PAYMENT_METHODS.COD}
+                  onChange={() => setPaymentMethod(PAYMENT_METHODS.COD as PaymentMethod)}
                   className="w-4 h-4 accent-amber-600 cursor-pointer"
                 />
                 <label htmlFor="cod-active" className="cursor-pointer">
@@ -434,32 +658,7 @@ export default function CheckoutPage() {
                 </label>
               </div>
               <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md shrink-0">
-                Active
-              </span>
-            </div>
-
-            {/* Online Payment Option (Coming Soon) */}
-            <div className="p-3.5 rounded-xl border border-stone-200 bg-stone-50/60 opacity-80 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <input
-                  type="radio"
-                  id="online-disabled"
-                  name="pay_mode"
-                  disabled
-                  checked={false}
-                  className="w-4 h-4 text-stone-300 cursor-not-allowed"
-                />
-                <label htmlFor="online-disabled" className="cursor-not-allowed">
-                  <span className="font-medium text-stone-700 text-xs sm:text-sm block">
-                    Online Payment (UPI / Cards)
-                  </span>
-                  <span className="text-[11px] text-amber-800 font-semibold block mt-0.5">
-                    Coming soon after next update!
-                  </span>
-                </label>
-              </div>
-              <span className="text-[9px] uppercase font-bold text-stone-500 bg-stone-200 px-2 py-0.5 rounded-md shrink-0">
-                Soon
+                Available
               </span>
             </div>
           </div>
@@ -570,12 +769,18 @@ export default function CheckoutPage() {
               {isSubmitting ? (
                 <>
                   <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  <span>Placing Order...</span>
+                  <span>
+                    {paymentMethod === PAYMENT_METHODS.COD ? "Placing Order..." : "Opening Payment..."}
+                  </span>
                 </>
               ) : (
                 <>
                   <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
-                  <span>Buy Now (COD)</span>
+                  <span>
+                    {paymentMethod === PAYMENT_METHODS.COD
+                      ? "Buy Now (COD)"
+                      : `Pay ${formatCurrency(totalAmount)} Online`}
+                  </span>
                 </>
               )}
             </button>

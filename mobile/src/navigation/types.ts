@@ -16,14 +16,16 @@ export type RootStackParamList = {
     orderNumber: string;
     total: number;
     paymentMethod: string;
+    paymentStatus?: "Pending" | "Paid" | "Failed";
+    razorpayPaymentId?: string;
     shopPhone?: string;
     shopName?: string;
     orderId?: string;
   };
   TrackOrder: { orderNumber?: string } | undefined;
   Wishlist: undefined;
-  Login: undefined;
-  Register: undefined;
+  Login: { redirectTo?: "Checkout" | "MainTabs"; reason?: "cart" | "checkout" } | undefined;
+  Register: { redirectTo?: "Checkout" | "MainTabs"; reason?: "cart" | "checkout" } | undefined;
   Contact: undefined;
   Wholesale: undefined;
 

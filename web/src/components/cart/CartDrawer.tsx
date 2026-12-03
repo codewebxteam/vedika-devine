@@ -5,9 +5,11 @@ import Link from "next/link";
 import Image from "next/image";
 import { X, Plus, Minus, Trash2, ShoppingBag, ArrowRight } from "lucide-react";
 import { useCart } from "@/context/CartContext";
+import { useAuth } from "@/context/AuthContext";
 import { formatCurrency, APP_CONFIG } from "@backend/index";
 
 export const CartDrawer: React.FC = () => {
+  const { user } = useAuth();
   const {
     items,
     isCartDrawerOpen,
@@ -173,11 +175,11 @@ export const CartDrawer: React.FC = () => {
                   View Full Cart
                 </Link>
                 <Link
-                  href="/checkout"
+                  href={user ? "/checkout" : "/auth/login?redirect=%2Fcheckout&reason=checkout"}
                   onClick={() => setIsCartDrawerOpen(false)}
                   className="w-full text-center py-3 px-4 rounded-full bg-linear-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-stone-950 font-bold text-xs shadow-md hover:scale-102 transition-all flex items-center justify-center gap-1.5"
                 >
-                  <span>Quick Checkout (COD)</span>
+                  <span>{user ? "Proceed to Checkout" : "Login to Checkout"}</span>
                   <ArrowRight className="w-3.5 h-3.5 text-stone-950" />
                 </Link>
               </div>

@@ -116,11 +116,18 @@ export const CheckoutScreen: React.FC = () => {
         },
         body: JSON.stringify(payload),
       });
-      const verifyData = await verifyRes.json();
+      const verifyRaw = await verifyRes.text();
+      let verifyData: any = null;
+      try {
+        verifyData = verifyRaw ? JSON.parse(verifyRaw) : null;
+      } catch {
+        verifyData = null;
+      }
 
       if (!verifyRes.ok || !verifyData?.verified || !verifyData?.order?.id) {
         throw new Error(
-          verifyData?.error || "Payment signature verification failed."
+          verifyData?.error ||
+            `Payment signature verification failed (HTTP ${verifyRes.status}).`
         );
       }
 
@@ -195,9 +202,17 @@ export const CheckoutScreen: React.FC = () => {
             userEmail: resolvedEmail,
           }),
         });
-        const codData = await codRes.json();
+        const codRaw = await codRes.text();
+        let codData: any = null;
+        try {
+          codData = codRaw ? JSON.parse(codRaw) : null;
+        } catch {
+          codData = null;
+        }
         if (!codRes.ok || !codData?.order?.id) {
-          throw new Error(codData?.error || "Failed to place COD order.");
+          throw new Error(
+            codData?.error || `Failed to place COD order (HTTP ${codRes.status}).`
+          );
         }
 
         const order = codData.order;
@@ -226,10 +241,17 @@ export const CheckoutScreen: React.FC = () => {
         }),
       });
 
-      const rzpOrderData = await rzpOrderRes.json();
+      const rzpRaw = await rzpOrderRes.text();
+      let rzpOrderData: any = null;
+      try {
+        rzpOrderData = rzpRaw ? JSON.parse(rzpRaw) : null;
+      } catch {
+        rzpOrderData = null;
+      }
       if (!rzpOrderRes.ok || !rzpOrderData?.orderId) {
         throw new Error(
-          rzpOrderData?.error || "Failed to create Razorpay payment order."
+          rzpOrderData?.error ||
+            `Failed to create Razorpay payment order (HTTP ${rzpOrderRes.status}).`
         );
       }
 

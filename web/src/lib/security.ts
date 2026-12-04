@@ -65,8 +65,19 @@ export async function verifyRequestUser(
     );
   }
 
+  const auth = (() => {
+    try {
+      return getAdminAuth();
+    } catch (err: any) {
+      throw new ApiAuthError(
+        err?.message || "Server Firebase Admin credentials are not configured.",
+        500
+      );
+    }
+  })();
+
   try {
-    const decoded = await getAdminAuth().verifyIdToken(idToken, true);
+    const decoded = await auth.verifyIdToken(idToken, true);
     return {
       uid: decoded.uid,
       email: decoded.email || null,

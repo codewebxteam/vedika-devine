@@ -231,9 +231,17 @@ export default function CheckoutPage() {
             userEmail: resolvedEmail,
           }),
         });
-        const codData = await codRes.json();
+        const codRaw = await codRes.text();
+        let codData: any = null;
+        try {
+          codData = codRaw ? JSON.parse(codRaw) : null;
+        } catch {
+          codData = null;
+        }
         if (!codRes.ok || !codData?.order?.id) {
-          throw new Error(codData?.error || "Failed to place COD order.");
+          throw new Error(
+            codData?.error || `Failed to place COD order (HTTP ${codRes.status}).`
+          );
         }
 
         clearCart();
@@ -263,9 +271,18 @@ export default function CheckoutPage() {
         }),
       });
 
-      const rzpOrderData = await rzpRes.json();
+      const rzpRaw = await rzpRes.text();
+      let rzpOrderData: any = null;
+      try {
+        rzpOrderData = rzpRaw ? JSON.parse(rzpRaw) : null;
+      } catch {
+        rzpOrderData = null;
+      }
       if (!rzpRes.ok || !rzpOrderData?.orderId) {
-        throw new Error(rzpOrderData?.error || "Failed to initialize Razorpay payment.");
+        throw new Error(
+          rzpOrderData?.error ||
+            `Failed to initialize Razorpay payment (HTTP ${rzpRes.status}).`
+        );
       }
 
       const rzp = new (window as any).Razorpay({
@@ -309,11 +326,18 @@ export default function CheckoutPage() {
               },
               body: JSON.stringify(response),
             });
-            const verifyData = await verifyRes.json();
+            const verifyRaw = await verifyRes.text();
+            let verifyData: any = null;
+            try {
+              verifyData = verifyRaw ? JSON.parse(verifyRaw) : null;
+            } catch {
+              verifyData = null;
+            }
 
             if (!verifyRes.ok || !verifyData?.verified || !verifyData?.order?.id) {
               throw new Error(
-                verifyData?.error || "Razorpay payment signature verification failed."
+                verifyData?.error ||
+                  `Razorpay payment verification failed (HTTP ${verifyRes.status}).`
               );
             }
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -21,9 +21,12 @@ import {
   CheckCircle2,
   Lock,
   User,
+  Edit2,
+  Plus,
+  ShoppingBag,
 } from "lucide-react-native";
 import { useCart } from "../context/CartContext";
-import { useAuth } from "../context/AuthContext";
+import { useAuth, Address } from "../context/AuthContext";
 import { formatCurrency } from "@vedika/backend";
 import { colors, typography, spacing, borderRadius } from "../theme/colors";
 import { LuxuryHeader } from "../components/LuxuryHeader";
@@ -32,6 +35,11 @@ import {
   RazorpayCheckoutModal,
   RazorpaySuccessPayload,
 } from "../components/RazorpayCheckoutModal";
+import {
+  PaymentFailureModal,
+  PaymentFailureInfo,
+  parsePaymentFailure,
+} from "../components/PaymentFailureModal";
 import { API_BASE_URL } from "../config/api";
 import { RootStackParamList } from "../navigation/types";
 
@@ -47,13 +55,30 @@ interface RazorpaySession {
 export const CheckoutScreen: React.FC = () => {
   const navigation = useNavigation<CheckoutNavProp>();
   const { items, subtotal, shippingFee, total, clearCart } = useCart();
-  const { user, profile, loading: authLoading } = useAuth();
+  const { user, profile, loading: authLoading, addOrUpdateAddress } = useAuth();
 
   // Address State (pre-filled if profile has saved default/first address)
+  const savedAddresses = profile?.addresses || [];
   const savedAddr =
-    profile?.addresses?.find((a) => a.isDefault) || profile?.addresses?.[0];
-  const [fullName, setFullName] = useState(profile?.displayName || "");
-  const [phone, setPhone] = useState(profile?.phoneNumber || "");
+    savedAddresses.find((a) => a.isDefault) || savedAddresses[0];
+  const hasCompleteSavedAddr = Boolean(
+    savedAddr?.street?.trim() &&
+      savedAddr?.city?.trim() &&
+      savedAddr?.pincode?.replace(/[^0-9]/g, "").length === 6
+  );
+
+  const [selectedAddrId, setSelectedAddrId] = useState<string | undefined>(savedAddr?.id);
+  const [showAddressForm, setShowAddressForm] = useState<boolean>(!hasCompleteSavedAddr);
+  const [addressLabel, setAddressLabel] = useState<string>(savedAddr?.label || "Home");
+  const [saveToAccount, setSaveToAccount] = useState<boolean>(true);
+  const hasUserEditedRef = useRef<boolean>(false);
+
+  const [fullName, setFullName] = useState(
+    savedAddr?.fullName || profile?.displayName || ""
+  );
+  const [phone, setPhone] = useState(
+    savedAddr?.phone || profile?.phoneNumber || ""
+  );
   const [street, setStreet] = useState(savedAddr?.street || "");
   const [city, setCity] = useState(savedAddr?.city || "");
   const [stateName, setStateName] = useState(savedAddr?.state || "Uttar Pradesh");
@@ -65,18 +90,48 @@ export const CheckoutScreen: React.FC = () => {
   );
   const [submitting, setSubmitting] = useState(false);
   const [rzpSession, setRzpSession] = useState<RazorpaySession | null>(null);
+  const [failureInfo, setFailureInfo] = useState<PaymentFailureInfo | null>(null);
+
+  const applySavedAddress = (addr: Address, collapseForm = true) => {
+    hasUserEditedRef.current = false;
+    setSelectedAddrId(addr.id);
+    setAddressLabel(addr.label || "Home");
+    setFullName(addr.fullName || profile?.displayName || "");
+    setPhone(addr.phone || profile?.phoneNumber || "");
+    setStreet(addr.street || "");
+    setCity(addr.city || "");
+    setStateName(addr.state || "Uttar Pradesh");
+    setPincode(addr.pincode || "");
+    if (collapseForm && addr.street && addr.city && addr.pincode) {
+      setShowAddressForm(false);
+    }
+  };
 
   useEffect(() => {
-    if (profile) {
-      if (!fullName && profile.displayName) setFullName(profile.displayName);
-      if (!phone && profile.phoneNumber) setPhone(profile.phoneNumber);
-      if (profile.addresses && profile.addresses.length > 0) {
-        const addr =
-          profile.addresses.find((a) => a.isDefault) || profile.addresses[0];
-        if (!street && addr.street) setStreet(addr.street);
-        if (!city && addr.city) setCity(addr.city);
-        if (!pincode && addr.pincode) setPincode(addr.pincode);
-        if (addr.state) setStateName(addr.state);
+    if (!profile) return;
+    const defaultAddr =
+      profile.addresses?.find((a) => a.isDefault) || profile.addresses?.[0];
+
+    if (!fullName && (defaultAddr?.fullName || profile.displayName)) {
+      setFullName(defaultAddr?.fullName || profile.displayName || "");
+    }
+    if (!phone && (defaultAddr?.phone || profile.phoneNumber)) {
+      setPhone(defaultAddr?.phone || profile.phoneNumber || "");
+    }
+
+    if (!hasUserEditedRef.current && defaultAddr) {
+      if (!selectedAddrId && defaultAddr.id) setSelectedAddrId(defaultAddr.id);
+      if (!street && defaultAddr.street) setStreet(defaultAddr.street);
+      if (!city && defaultAddr.city) setCity(defaultAddr.city);
+      if (!pincode && defaultAddr.pincode) setPincode(defaultAddr.pincode);
+      if (defaultAddr.state) setStateName(defaultAddr.state);
+      if (defaultAddr.label) setAddressLabel(defaultAddr.label);
+      if (
+        defaultAddr.street?.trim() &&
+        defaultAddr.city?.trim() &&
+        defaultAddr.pincode?.replace(/[^0-9]/g, "").length === 6
+      ) {
+        setShowAddressForm(false);
       }
     }
   }, [profile]);
@@ -143,11 +198,7 @@ export const CheckoutScreen: React.FC = () => {
       });
     } catch (err: any) {
       console.warn("Online order verification error:", err);
-      Alert.alert(
-        "Verification Failed",
-        err?.message ||
-          "Could not verify payment. Your order was not confirmed."
-      );
+      setFailureInfo(parsePaymentFailure(err, "verify"));
     } finally {
       setSubmitting(false);
     }
@@ -183,8 +234,27 @@ export const CheckoutScreen: React.FC = () => {
 
     setSubmitting(true);
     try {
-      const idToken = await user.getIdToken();
       const shippingAddress = buildShippingAddress();
+
+      // Auto-save delivery address to logged-in user's account BEFORE order/payment flow
+      // so user never has to re-enter it on subsequent visits or retries
+      if (saveToAccount) {
+        try {
+          const updatedAddresses = await addOrUpdateAddress({
+            id: selectedAddrId,
+            label: addressLabel,
+            ...shippingAddress,
+            isDefault: savedAddresses.length === 0 ? true : undefined,
+          });
+          if (!selectedAddrId && updatedAddresses.length > 0) {
+            setSelectedAddrId(updatedAddresses[0].id);
+          }
+        } catch (saveErr) {
+          console.warn("Could not pre-save address:", saveErr);
+        }
+      }
+
+      const idToken = await user.getIdToken();
       const cartInputs = buildCartInputs();
       const resolvedEmail = user.email || `${cleanPhone}@vedikadivine.com`;
 
@@ -200,6 +270,7 @@ export const CheckoutScreen: React.FC = () => {
             items: cartInputs,
             shippingAddress,
             userEmail: resolvedEmail,
+            saveAddress: saveToAccount,
           }),
         });
         const codRaw = await codRes.text();
@@ -238,6 +309,7 @@ export const CheckoutScreen: React.FC = () => {
           items: cartInputs,
           shippingAddress,
           userEmail: resolvedEmail,
+          saveAddress: saveToAccount,
         }),
       });
 
@@ -293,16 +365,11 @@ export const CheckoutScreen: React.FC = () => {
       }
     } catch (err: any) {
       console.warn("Checkout / Razorpay error:", err);
-      const errMsg =
-        err?.description ||
-        err?.error?.description ||
-        err?.message ||
-        "Payment was cancelled or failed. Your order was not placed.";
-      Alert.alert(
-        paymentMethod === "Cash on Delivery"
-          ? "Order Could Not Be Placed"
-          : "Payment Not Completed",
-        errMsg
+      setFailureInfo(
+        parsePaymentFailure(
+          err,
+          paymentMethod === "Cash on Delivery" ? "cod" : "online"
+        )
       );
       setSubmitting(false);
     }
@@ -335,6 +402,32 @@ export const CheckoutScreen: React.FC = () => {
     );
   }
 
+  if (items.length === 0) {
+    return (
+      <View style={styles.container}>
+        <LuxuryHeader
+          title="Royal Checkout"
+          subtitle="Shopping Bag Empty"
+          showBack={true}
+          onBackPress={() => navigation.goBack()}
+        />
+        <View style={styles.authGateBox}>
+          <ShoppingBag size={42} color={colors.gold.primary} />
+          <Text style={styles.authGateTitle}>Your Bag is Empty</Text>
+          <Text style={styles.authGateSub}>
+            Add sacred pooja essentials to your shopping bag before proceeding to checkout.
+          </Text>
+          <GoldButton
+            title="Explore Collection"
+            onPress={() =>
+              navigation.navigate("MainTabs", { screen: "ShopTab" } as any)
+            }
+          />
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <LuxuryHeader
@@ -347,41 +440,58 @@ export const CheckoutScreen: React.FC = () => {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         {/* Shipping Address Section */}
         <View style={styles.sectionCard}>
-          <View style={styles.sectionHeader}>
-            <MapPin size={18} color={colors.gold.primary} />
-            <Text style={styles.sectionTitle}>1. Delivery Address</Text>
+          <View style={styles.sectionHeaderBetween}>
+            <View style={styles.sectionHeaderLeft}>
+              <MapPin size={18} color={colors.gold.primary} />
+              <Text style={styles.sectionTitle}>1. Delivery Address</Text>
+            </View>
+            {savedAddresses.length > 0 && (
+              <TouchableOpacity
+                onPress={() => {
+                  hasUserEditedRef.current = true;
+                  setSelectedAddrId(undefined);
+                  setStreet("");
+                  setCity("");
+                  setPincode("");
+                  setStateName("Uttar Pradesh");
+                  setAddressLabel("Home");
+                  setFullName(profile?.displayName || fullName);
+                  setPhone(profile?.phoneNumber || phone);
+                  setShowAddressForm(true);
+                }}
+                style={styles.addNewInlineBtn}
+              >
+                <Plus size={13} color={colors.gold.dark} />
+                <Text style={styles.addNewInlineText}>Add New</Text>
+              </TouchableOpacity>
+            )}
           </View>
 
-          {profile?.addresses && profile.addresses.length > 0 && (
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: spacing.sm }}>
-              {profile.addresses.map((addr, idx) => {
-                const isSelected = street === addr.street && pincode === addr.pincode;
+          {/* Saved Addresses Selector Chips */}
+          {savedAddresses.length > 0 && (
+            <View style={styles.savedChipsWrap}>
+              {savedAddresses.map((addr, idx) => {
+                const isSelected =
+                  (selectedAddrId && addr.id === selectedAddrId) ||
+                  (!selectedAddrId &&
+                    street.trim() === addr.street.trim() &&
+                    pincode.trim() === addr.pincode.trim());
                 return (
                   <TouchableOpacity
-                    key={idx}
-                    onPress={() => {
-                      setStreet(addr.street || "");
-                      setCity(addr.city || "");
-                      setStateName(addr.state || "Uttar Pradesh");
-                      setPincode(addr.pincode || "");
-                    }}
-                    style={{
-                      paddingHorizontal: 10,
-                      paddingVertical: 6,
-                      borderRadius: borderRadius.full,
-                      borderWidth: 1,
-                      borderColor: isSelected ? colors.gold.primary : colors.border.light,
-                      backgroundColor: isSelected ? colors.gold.surface : colors.background.secondary,
-                    }}
+                    key={addr.id || idx}
+                    onPress={() => applySavedAddress(addr, true)}
+                    style={[
+                      styles.savedChip,
+                      isSelected && styles.savedChipActive,
+                    ]}
                   >
                     <Text
-                      style={{
-                        fontSize: 11,
-                        fontWeight: "600",
-                        color: isSelected ? colors.gold.dark : colors.text.secondary,
-                      }}
+                      style={[
+                        styles.savedChipText,
+                        isSelected && styles.savedChipTextActive,
+                      ]}
                     >
-                      {addr.label || addr.city || `Saved Address ${idx + 1}`}
+                      {addr.label || addr.city || `Address ${idx + 1}`}
                       {addr.isDefault ? " (Default)" : ""}
                     </Text>
                   </TouchableOpacity>
@@ -390,78 +500,167 @@ export const CheckoutScreen: React.FC = () => {
             </View>
           )}
 
-          <View style={styles.formGroup}>
-            <Text style={styles.label}>Recipient Name *</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. Maharani Ananya Sharma"
-              placeholderTextColor={colors.text.muted}
-              value={fullName}
-              onChangeText={setFullName}
-            />
-          </View>
-
-          <View style={styles.formGroup}>
-            <Text style={styles.label}>Contact Phone Number *</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. 9876543210"
-              placeholderTextColor={colors.text.muted}
-              value={phone}
-              onChangeText={setPhone}
-              keyboardType="phone-pad"
-            />
-          </View>
-
-          <View style={styles.formGroup}>
-            <Text style={styles.label}>Flat / House / Street Address *</Text>
-            <TextInput
-              style={[styles.input, styles.textArea]}
-              placeholder="e.g. Villa 14, Royal Palm Residency, Civil Lines"
-              placeholderTextColor={colors.text.muted}
-              value={street}
-              onChangeText={setStreet}
-              multiline
-              numberOfLines={2}
-            />
-          </View>
-
-          <View style={styles.row}>
-            <View style={[styles.formGroup, { flex: 1 }]}>
-              <Text style={styles.label}>City *</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="e.g. Lucknow"
-                placeholderTextColor={colors.text.muted}
-                value={city}
-                onChangeText={setCity}
-              />
+          {/* Compact Confirmed Address Card when Saved Address is Selected */}
+          {!showAddressForm && street.trim() && city.trim() && pincode.trim() ? (
+            <View style={styles.selectedAddrCard}>
+              <View style={styles.selectedAddrTop}>
+                <View style={styles.savedBadge}>
+                  <CheckCircle2 size={12} color="#15803D" />
+                  <Text style={styles.savedBadgeText}>
+                    Saved on Account ({addressLabel})
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => {
+                    hasUserEditedRef.current = true;
+                    setShowAddressForm(true);
+                  }}
+                  style={styles.editInlineBtn}
+                >
+                  <Edit2 size={12} color={colors.gold.dark} />
+                  <Text style={styles.editInlineText}>Edit</Text>
+                </TouchableOpacity>
+              </View>
+              <Text style={styles.selectedAddrName}>{fullName}</Text>
+              <Text style={styles.selectedAddrText}>
+                {street}, {city}, {stateName} - {pincode}
+              </Text>
+              <Text style={styles.selectedAddrPhone}>Phone: +91 {phone}</Text>
             </View>
+          ) : (
+            <>
+              <View style={styles.labelRow}>
+                {(["Home", "Temple", "Work", "Other"] as const).map((tag) => {
+                  const active = addressLabel === tag;
+                  return (
+                    <TouchableOpacity
+                      key={tag}
+                      onPress={() => setAddressLabel(tag)}
+                      style={[styles.tagChip, active && styles.tagChipActive]}
+                    >
+                      <Text
+                        style={[
+                          styles.tagChipText,
+                          active && styles.tagChipTextActive,
+                        ]}
+                      >
+                        {tag}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
 
-            <View style={[styles.formGroup, { flex: 1 }]}>
-              <Text style={styles.label}>Pincode *</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="e.g. 226001"
-                placeholderTextColor={colors.text.muted}
-                value={pincode}
-                onChangeText={setPincode}
-                keyboardType="numeric"
-                maxLength={6}
-              />
-            </View>
-          </View>
+              <View style={styles.formGroup}>
+                <Text style={styles.label}>Recipient Name *</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="e.g. Maharani Ananya Sharma"
+                  placeholderTextColor={colors.text.muted}
+                  value={fullName}
+                  onChangeText={(v) => {
+                    hasUserEditedRef.current = true;
+                    setFullName(v);
+                  }}
+                />
+              </View>
 
-          <View style={styles.formGroup}>
-            <Text style={styles.label}>State</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g. Uttar Pradesh"
-              placeholderTextColor={colors.text.muted}
-              value={stateName}
-              onChangeText={setStateName}
-            />
-          </View>
+              <View style={styles.formGroup}>
+                <Text style={styles.label}>Contact Phone Number *</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="e.g. 9876543210"
+                  placeholderTextColor={colors.text.muted}
+                  value={phone}
+                  onChangeText={(v) => {
+                    hasUserEditedRef.current = true;
+                    setPhone(v);
+                  }}
+                  keyboardType="phone-pad"
+                />
+              </View>
+
+              <View style={styles.formGroup}>
+                <Text style={styles.label}>Flat / House / Street Address *</Text>
+                <TextInput
+                  style={[styles.input, styles.textArea]}
+                  placeholder="e.g. Villa 14, Royal Palm Residency, Civil Lines"
+                  placeholderTextColor={colors.text.muted}
+                  value={street}
+                  onChangeText={(v) => {
+                    hasUserEditedRef.current = true;
+                    setStreet(v);
+                  }}
+                  multiline
+                  numberOfLines={2}
+                />
+              </View>
+
+              <View style={styles.row}>
+                <View style={[styles.formGroup, { flex: 1 }]}>
+                  <Text style={styles.label}>City *</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="e.g. Lucknow"
+                    placeholderTextColor={colors.text.muted}
+                    value={city}
+                    onChangeText={(v) => {
+                      hasUserEditedRef.current = true;
+                      setCity(v);
+                    }}
+                  />
+                </View>
+
+                <View style={[styles.formGroup, { flex: 1 }]}>
+                  <Text style={styles.label}>Pincode *</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="e.g. 226001"
+                    placeholderTextColor={colors.text.muted}
+                    value={pincode}
+                    onChangeText={(v) => {
+                      hasUserEditedRef.current = true;
+                      setPincode(v);
+                    }}
+                    keyboardType="numeric"
+                    maxLength={6}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.formGroup}>
+                <Text style={styles.label}>State</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="e.g. Uttar Pradesh"
+                  placeholderTextColor={colors.text.muted}
+                  value={stateName}
+                  onChangeText={(v) => {
+                    hasUserEditedRef.current = true;
+                    setStateName(v);
+                  }}
+                />
+              </View>
+
+              <TouchableOpacity
+                style={styles.saveAddrToggleRow}
+                onPress={() => setSaveToAccount((prev) => !prev)}
+                activeOpacity={0.75}
+              >
+                <View
+                  style={[
+                    styles.saveCheckbox,
+                    saveToAccount && styles.saveCheckboxChecked,
+                  ]}
+                >
+                  {saveToAccount && <CheckCircle2 size={14} color="#FFFFFF" />}
+                </View>
+                <Text style={styles.saveAddrToggleText}>
+                  Save this delivery address to my account for future orders
+                </Text>
+              </TouchableOpacity>
+            </>
+          )}
         </View>
 
         {/* Payment Method Section */}
@@ -596,13 +795,24 @@ export const CheckoutScreen: React.FC = () => {
           onCancel={(reason) => {
             setRzpSession(null);
             setSubmitting(false);
-            Alert.alert(
-              "Payment Not Completed",
-              reason || "Your online payment was cancelled. No order has been placed."
-            );
+            setFailureInfo(parsePaymentFailure(reason, "online"));
           }}
         />
       )}
+
+      <PaymentFailureModal
+        visible={Boolean(failureInfo)}
+        info={failureInfo}
+        onRetry={() => {
+          setFailureInfo(null);
+          handlePlaceOrder();
+        }}
+        onSwitchToCod={() => {
+          setFailureInfo(null);
+          setPaymentMethod("Cash on Delivery");
+        }}
+        onClose={() => setFailureInfo(null)}
+      />
     </View>
   );
 };
@@ -629,6 +839,167 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: spacing.xs,
     marginBottom: spacing.sm,
+  },
+  sectionHeaderBetween: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: spacing.sm,
+  },
+  sectionHeaderLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+  },
+  addNewInlineBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: borderRadius.full,
+    backgroundColor: colors.gold.surface,
+    borderWidth: 1,
+    borderColor: colors.border.gold,
+  },
+  addNewInlineText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.gold.dark,
+  },
+  savedChipsWrap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginBottom: spacing.sm,
+  },
+  savedChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: borderRadius.full,
+    borderWidth: 1,
+    borderColor: colors.border.light,
+    backgroundColor: colors.background.secondary,
+  },
+  savedChipActive: {
+    borderColor: colors.gold.primary,
+    backgroundColor: colors.gold.surface,
+  },
+  savedChipText: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: colors.text.secondary,
+  },
+  savedChipTextActive: {
+    color: colors.gold.dark,
+    fontWeight: "700",
+  },
+  selectedAddrCard: {
+    backgroundColor: "#FFFBEB",
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    borderColor: colors.border.gold,
+    padding: spacing.md,
+  },
+  selectedAddrTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 6,
+  },
+  savedBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "#DCFCE7",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: borderRadius.full,
+  },
+  savedBadgeText: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: "#15803D",
+  },
+  editInlineBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  editInlineText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.gold.dark,
+  },
+  selectedAddrName: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: colors.text.primary,
+    marginBottom: 2,
+  },
+  selectedAddrText: {
+    fontSize: 13,
+    color: colors.text.secondary,
+    lineHeight: 19,
+  },
+  selectedAddrPhone: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.text.muted,
+    marginTop: 4,
+  },
+  labelRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: spacing.sm,
+  },
+  tagChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: borderRadius.full,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    backgroundColor: colors.background.secondary,
+  },
+  tagChipActive: {
+    borderColor: colors.gold.primary,
+    backgroundColor: colors.gold.surface,
+  },
+  tagChipText: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: colors.text.secondary,
+  },
+  tagChipTextActive: {
+    color: colors.gold.dark,
+    fontWeight: "700",
+  },
+  saveAddrToggleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginTop: 4,
+  },
+  saveCheckbox: {
+    width: 19,
+    height: 19,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: colors.gold.primary,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  saveCheckboxChecked: {
+    backgroundColor: colors.gold.primary,
+  },
+  saveAddrToggleText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.text.primary,
   },
   sectionTitle: {
     fontSize: 16,

@@ -24,6 +24,7 @@ export type RootStackParamList = {
   };
   TrackOrder: { orderNumber?: string } | undefined;
   Wishlist: undefined;
+  SavedAddresses: undefined;
   Login: { redirectTo?: "Checkout" | "MainTabs"; reason?: "cart" | "checkout" } | undefined;
   Register: { redirectTo?: "Checkout" | "MainTabs"; reason?: "cart" | "checkout" } | undefined;
   Contact: undefined;

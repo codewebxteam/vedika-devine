@@ -1,7 +1,8 @@
 import React from "react";
-import { StyleSheet, View, Text } from "react-native";
+import { StyleSheet, View, Text, Platform } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Home, Sparkles, ShoppingBag, Package, User } from "lucide-react-native";
+import { useStrictBottomInset } from "../components/SafeBottomBoundary";
 import { MainTabParamList } from "./types";
 import { HomeScreen } from "../screens/HomeScreen";
 import { ShopScreen } from "../screens/ShopScreen";
@@ -15,13 +16,23 @@ const Tab = createBottomTabNavigator<MainTabParamList>();
 
 export const BottomTabNavigator: React.FC = () => {
   const { totalItems } = useCart();
+  const bottomSafe = useStrictBottomInset();
 
   return (
     <Tab.Navigator
       initialRouteName="HomeTab"
       screenOptions={{
         headerShown: false,
-        tabBarStyle: styles.tabBar,
+        tabBarHideOnKeyboard: Platform.OS === "android",
+        tabBarStyle: [
+          styles.tabBar,
+          {
+            height: 58 + bottomSafe,
+            paddingBottom: bottomSafe,
+            paddingTop: 6,
+          },
+        ],
+        tabBarItemStyle: styles.tabBarItem,
         tabBarActiveTintColor: colors.gold.primary,
         tabBarInactiveTintColor: colors.text.muted,
         tabBarLabelStyle: styles.tabBarLabel,
@@ -87,13 +98,20 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background.secondary,
     borderTopWidth: 1,
     borderTopColor: colors.border.subtle,
-    height: 60,
-    paddingBottom: 6,
-    paddingTop: 6,
+    elevation: 10,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+  },
+  tabBarItem: {
+    justifyContent: "center",
+    paddingVertical: 2,
   },
   tabBarLabel: {
     fontSize: 10,
     fontWeight: "600",
+    marginBottom: 2,
   },
   cartIconWrapper: {
     position: "relative",

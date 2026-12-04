@@ -168,7 +168,7 @@ export const RazorpayCheckoutModal: React.FC<RazorpayCheckoutModalProps> = ({
       animationType="slide"
       onRequestClose={() => onCancel("Payment cancelled.")}
     >
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
         <View style={styles.header}>
           <View style={styles.headerLeft}>
             <ShieldCheck size={18} color={colors.status.success} />

@@ -8,6 +8,8 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Linking,
+  RefreshControl,
+  Alert,
 } from "react-native";
 import { useRoute, useNavigation, RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -21,8 +23,17 @@ import {
   MessageCircle,
   AlertCircle,
   ExternalLink,
+  RefreshCw,
+  Ban,
 } from "lucide-react-native";
-import { trackOrderByOrderNumber, Order, formatCurrency, formatDate } from "@vedika/backend";
+import {
+  trackOrderByOrderNumber,
+  cancelUserOrder,
+  Order,
+  formatCurrency,
+  formatDate,
+} from "@vedika/backend";
+import { useAuth } from "../context/AuthContext";
 import { colors, typography, spacing, borderRadius } from "../theme/colors";
 import { LuxuryHeader } from "../components/LuxuryHeader";
 import { OrderStatusBadge } from "../components/OrderStatusBadge";
@@ -34,21 +45,29 @@ type TrackNavProp = NativeStackNavigationProp<RootStackParamList>;
 export const TrackOrderScreen: React.FC = () => {
   const route = useRoute<TrackRouteProp>();
   const navigation = useNavigation<TrackNavProp>();
+  const { user } = useAuth();
 
   const [orderQuery, setOrderQuery] = useState(route.params?.orderNumber || "");
   const [phoneQuery, setPhoneQuery] = useState("");
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState("");
   const [order, setOrder] = useState<Order | null>(null);
 
-  const handleTrack = async (searchTarget?: string) => {
+  const handleTrack = async (searchTarget?: string, isPullRefresh = false) => {
     const target = (searchTarget || orderQuery).trim();
     if (!target) {
       setError("Please enter your Order Number (e.g. VD-12345678).");
+      setRefreshing(false);
       return;
     }
 
-    setLoading(true);
+    if (isPullRefresh) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
     setError("");
     try {
       const res = await trackOrderByOrderNumber(target, phoneQuery.trim());
@@ -63,6 +82,7 @@ export const TrackOrderScreen: React.FC = () => {
       setError("Failed to fetch order status. Please try again.");
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -71,6 +91,48 @@ export const TrackOrderScreen: React.FC = () => {
       handleTrack(route.params.orderNumber);
     }
   }, [route.params?.orderNumber]);
+
+  const canCancelOrder = Boolean(
+    order?.id &&
+      user &&
+      (!order.userId || order.userId === user.uid) &&
+      (order.status === "Pending" || order.status === "Confirmed")
+  );
+
+  const handleCancelOrder = () => {
+    const orderId = order?.id;
+    const orderNo = order?.orderNumber;
+    if (!orderId || !orderNo) return;
+    Alert.alert(
+      "Cancel Order",
+      `Are you sure you want to cancel Order #${orderNo}?`,
+      [
+        { text: "Keep Order", style: "cancel" },
+        {
+          text: "Cancel Order",
+          style: "destructive",
+          onPress: async () => {
+            setCancelling(true);
+            try {
+              await cancelUserOrder(orderId, "Cancelled by customer from app");
+              await handleTrack(orderNo, true);
+              Alert.alert(
+                "Order Cancelled",
+                `Order #${orderNo} has been cancelled.`
+              );
+            } catch (err: any) {
+              Alert.alert(
+                "Could Not Cancel",
+                err?.message || "Please contact WhatsApp support to cancel this order."
+              );
+            } finally {
+              setCancelling(false);
+            }
+          },
+        },
+      ]
+    );
+  };
 
   const steps = [
     { key: "Pending", label: "Order Received", hindi: "ऑर्डर प्राप्त", icon: Clock },
@@ -115,14 +177,24 @@ export const TrackOrderScreen: React.FC = () => {
         onBackPress={() => navigation.goBack()}
       />
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => handleTrack(order?.orderNumber || orderQuery, true)}
+            tintColor={colors.gold.primary}
+          />
+        }
+      >
         {/* Search Bar */}
         <View style={styles.searchCard}>
           <Text style={styles.cardTitle}>ENTER ORDER NUMBER</Text>
           <View style={styles.inputRow}>
             <TextInput
               style={styles.input}
-              placeholder="e.g. VD-20251125-9988"
+              placeholder="e.g. VD-202511-9988"
               placeholderTextColor={colors.text.muted}
               value={orderQuery}
               onChangeText={setOrderQuery}
@@ -140,6 +212,17 @@ export const TrackOrderScreen: React.FC = () => {
               )}
             </TouchableOpacity>
           </View>
+
+          {!user && (
+            <TextInput
+              style={[styles.input, styles.contactVerifyInput]}
+              placeholder="Registered phone or email (optional, shows full address)"
+              placeholderTextColor={colors.text.muted}
+              value={phoneQuery}
+              onChangeText={setPhoneQuery}
+              autoCapitalize="none"
+            />
+          )}
 
           {error ? (
             <View style={styles.errorBox}>
@@ -161,7 +244,16 @@ export const TrackOrderScreen: React.FC = () => {
                     Placed on {formatDate(order.createdAt)}
                   </Text>
                 </View>
-                <OrderStatusBadge status={order.status} />
+                <View style={styles.orderHeaderRight}>
+                  <OrderStatusBadge status={order.status} />
+                  <TouchableOpacity
+                    onPress={() => handleTrack(order.orderNumber, true)}
+                    style={styles.refreshIconBtn}
+                    disabled={refreshing}
+                  >
+                    <RefreshCw size={14} color={colors.gold.dark} />
+                  </TouchableOpacity>
+                </View>
               </View>
 
               {order.estimatedDelivery && (
@@ -264,7 +356,7 @@ export const TrackOrderScreen: React.FC = () => {
             </View>
 
             {/* Courier & Dispatch Details */}
-            {(order.courierPartner || order.trackingNumber || order.trackingUrl) && (
+            {(order.courierPartner || order.trackingNumber || order.trackingUrl || order.dispatchNotes) && (
               <View style={styles.detailsCard}>
                 <View style={styles.detailRow}>
                   <Truck size={16} color={colors.gold.primary} />
@@ -276,6 +368,11 @@ export const TrackOrderScreen: React.FC = () => {
                     {order.trackingNumber && (
                       <Text style={styles.detailSub}>
                         AWB / Tracking ID: {order.trackingNumber}
+                      </Text>
+                    )}
+                    {order.dispatchNotes && (
+                      <Text style={styles.dispatchNotesText}>
+                        Dispatch Note: {order.dispatchNotes}
                       </Text>
                     )}
                     {order.trackingUrl && (
@@ -337,6 +434,20 @@ export const TrackOrderScreen: React.FC = () => {
                 <Text style={styles.totalValue}>{formatCurrency(order.total)}</Text>
               </View>
             </View>
+
+            {/* Cancel Eligible Order Button */}
+            {canCancelOrder && (
+              <TouchableOpacity
+                style={styles.cancelOrderBtn}
+                onPress={handleCancelOrder}
+                disabled={cancelling}
+              >
+                <Ban size={16} color={colors.status.error} />
+                <Text style={styles.cancelOrderText}>
+                  {cancelling ? "Cancelling Order..." : "Cancel Order"}
+                </Text>
+              </TouchableOpacity>
+            )}
 
             {/* WhatsApp Help CTA */}
             <TouchableOpacity
@@ -603,5 +714,50 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "600",
     color: "#25D366",
+  },
+  contactVerifyInput: {
+    flex: undefined,
+    marginTop: spacing.xs,
+    fontSize: 12,
+  },
+  orderHeaderRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  refreshIconBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: colors.gold.surface,
+    borderWidth: 1,
+    borderColor: colors.border.gold,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  dispatchNotesText: {
+    fontSize: 12,
+    color: colors.text.primary,
+    backgroundColor: colors.gold.surface,
+    borderRadius: borderRadius.xs,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    marginTop: 6,
+  },
+  cancelOrderBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.xs,
+    paddingVertical: spacing.sm,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    borderColor: "rgba(220, 38, 38, 0.35)",
+    backgroundColor: "rgba(239, 68, 68, 0.08)",
+  },
+  cancelOrderText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.status.error,
   },
 });

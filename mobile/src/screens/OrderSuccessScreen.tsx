@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -7,21 +7,27 @@ import {
   TouchableOpacity,
   Linking,
   Share,
+  Animated,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { LinearGradient } from "expo-linear-gradient";
 import { useRoute, useNavigation, RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import {
-  CheckCircle,
+  CheckCircle2,
   Package,
   Calendar,
   MessageCircle,
   Home,
   Truck,
   Sparkles,
+  Share2,
+  ArrowRight,
+  ShieldCheck,
+  CreditCard,
 } from "lucide-react-native";
-import { colors, typography, spacing, borderRadius } from "../theme/colors";
-import { formatCurrency } from "@vedika/backend";
-import { GoldButton } from "../components/GoldButton";
+import { colors, spacing, borderRadius } from "../theme/colors";
+import { APP_CONFIG, formatCurrency } from "@vedika/backend";
 import { RootStackParamList } from "../navigation/types";
 
 type SuccessRouteProp = RouteProp<RootStackParamList, "OrderSuccess">;
@@ -30,70 +36,160 @@ type SuccessNavProp = NativeStackNavigationProp<RootStackParamList>;
 export const OrderSuccessScreen: React.FC = () => {
   const route = useRoute<SuccessRouteProp>();
   const navigation = useNavigation<SuccessNavProp>();
-  const { orderNumber, total, paymentMethod, paymentStatus, razorpayPaymentId, shopPhone, shopName } = route.params;
+  const {
+    orderNumber,
+    total,
+    paymentMethod,
+    paymentStatus,
+    razorpayPaymentId,
+    shopPhone,
+    shopName,
+  } = route.params;
+
+  const isPaidOnline = paymentStatus === "Paid";
+  const scaleAnim = useRef(new Animated.Value(0.85)).current;
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.spring(scaleAnim, {
+        toValue: 1,
+        friction: 6,
+        tension: 70,
+        useNativeDriver: true,
+      }),
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 420,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [scaleAnim, fadeAnim]);
+
+  const handleShareTrackingId = () => {
+    Share.share({
+      message:
+        `Vedika Divine Order Confirmed!\n` +
+        `Order Tracking ID: ${orderNumber}\n` +
+        `Amount: ${formatCurrency(total)} (${isPaidOnline ? "Paid via Razorpay" : paymentMethod})\n` +
+        `Track your shipment at https://www.vedikadivine.com/track-order?orderId=${encodeURIComponent(orderNumber)}`,
+    }).catch(() => {});
+  };
 
   const handleOpenWhatsAppConfirmation = () => {
     const text = encodeURIComponent(
-      `*VEDIKA DIVINE - SACRED POOJA SAMAGRI ORDER CONFIRMED*\n\n` +
-      `✨ *Order Number:* ${orderNumber}\n` +
-      `💰 *Total Amount:* ₹${total.toLocaleString("en-IN")}\n` +
-      `💳 *Payment Method:* ${paymentMethod}\n` +
-      (shopName ? `🏪 *Retail Shop:* ${shopName}\n` : "") +
-      `📦 *Status:* Confirmed (Preparing for Dispatch)\n\n` +
-      `Thank you for choosing Vedika Divine. Your sanctuary of sacred pooja essentials awaits.`
+      `*VEDIKA DIVINE - SACRED ORDER CONFIRMED*\n\n` +
+        `✨ *Order Tracking ID:* ${orderNumber}\n` +
+        `💰 *Total Amount:* ₹${total.toLocaleString("en-IN")}\n` +
+        `💳 *Payment:* ${paymentMethod} (${isPaidOnline ? "Paid Online" : "Pay on Delivery"})\n` +
+        (razorpayPaymentId ? `🧾 *Payment Ref:* ${razorpayPaymentId}\n` : "") +
+        (shopName ? `🏪 *Retail Shop:* ${shopName}\n` : "") +
+        `📦 *Status:* Confirmed (Preparing Sacred Dispatch)\n\n` +
+        `Thank you for ordering from Vedika Divine.`
     );
 
-    const targetPhone = shopPhone || "918874205655";
+    const targetPhone = shopPhone || `91${APP_CONFIG.PHONE_RAW}`;
     const cleanPhone = targetPhone.replace(/[^0-9]/g, "");
     Linking.openURL(`https://wa.me/${cleanPhone}?text=${text}`).catch(() => {
-      // Fallback to native share
-      Share.share({
-        message: `Order #${orderNumber} Confirmed with Vedika Divine! Total: ₹${total}`,
-      });
+      handleShareTrackingId();
     });
   };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
       <ScrollView
+        style={styles.container}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Celebration Header */}
-        <View style={styles.header}>
-          <View style={styles.iconCircle}>
-            <CheckCircle size={56} color={colors.gold.primary} />
-          </View>
-          <Text style={styles.greetingTitle}>Sacred Order Confirmed</Text>
-          <Text style={styles.greetingSubtitle}>
-            Your sacred pooja essentials are being packaged with Vedic care. Use your Order ID below to track live delivery.
-          </Text>
-        </View>
+        {/* Celebratory Royal Hero Card */}
+        <LinearGradient
+          colors={["#FFFDF9", "#FEF7E7", "#FAF0D7"]}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={styles.heroCard}
+        >
+          <Animated.View
+            style={[
+              styles.heroAnimated,
+              { opacity: fadeAnim, transform: [{ scale: scaleAnim }] },
+            ]}
+          >
+            <View style={styles.haloOuter}>
+              <View style={styles.haloInner}>
+                <CheckCircle2 size={46} color="#059669" strokeWidth={2.4} />
+              </View>
+            </View>
 
-        {/* Order Details Card */}
-        <View style={styles.card}>
-          <View style={styles.orderNumberRow}>
-            <Text style={styles.label}>YOUR ORDER TRACKING ID</Text>
+            <View style={styles.statusChip}>
+              <Sparkles size={11} color={colors.gold.primary} fill={colors.gold.primary} />
+              <Text style={styles.statusChipText}>
+                {isPaidOnline
+                  ? "PAYMENT VERIFIED • ORDER CONFIRMED"
+                  : "ORDER CONFIRMED • PAY ON DELIVERY"}
+              </Text>
+            </View>
+
+            <Text style={styles.greetingTitle}>Thank You! Order Confirmed</Text>
+            <Text style={styles.greetingSubtitle}>
+              Your sacred pooja essentials have been received and are being prepared with Vedic care at Kushinagar.
+            </Text>
+          </Animated.View>
+        </LinearGradient>
+
+        {/* Highlighted Tracking ID Ticket Card */}
+        <View style={styles.trackingTicket}>
+          <Text style={styles.trackingHeading}>THIS IS YOUR ORDER TRACKING ID</Text>
+          <View style={styles.trackingIdBox}>
             <Text style={styles.orderNumber} selectable>
               {orderNumber}
             </Text>
+            <TouchableOpacity
+              style={styles.shareIdBtn}
+              onPress={handleShareTrackingId}
+              activeOpacity={0.8}
+            >
+              <Share2 size={13} color={colors.gold.dark} />
+              <Text style={styles.shareIdBtnText}>Save / Share</Text>
+            </TouchableOpacity>
           </View>
+          <Text style={styles.trackingHint}>
+            Long-press the ID above or tap Track Order below to check live packing & courier dispatch anytime.
+          </Text>
 
-          <View style={styles.divider} />
+          {/* Prominent Primary Track Order CTA */}
+          <TouchableOpacity
+            style={styles.trackPrimaryBtn}
+            onPress={() => navigation.navigate("TrackOrder", { orderNumber })}
+            activeOpacity={0.88}
+          >
+            <View style={styles.trackBtnLeft}>
+              <Truck size={18} color="#F59E0B" />
+              <Text style={styles.trackPrimaryText}>Track Order Live</Text>
+            </View>
+            <View style={styles.arrowCircle}>
+              <ArrowRight size={14} color="#1C1917" strokeWidth={3} />
+            </View>
+          </TouchableOpacity>
+        </View>
+
+        {/* Complete Order & Payment Summary Card */}
+        <View style={styles.card}>
+          <Text style={styles.sectionLabel}>ORDER RECEIPT SUMMARY</Text>
 
           <View style={styles.infoRow}>
             <View style={styles.infoIconWrapper}>
-              <Package size={18} color={colors.gold.primary} />
+              <Package size={17} color={colors.gold.primary} />
             </View>
             <View style={styles.infoTextWrapper}>
               <Text style={styles.infoLabel}>Order Status</Text>
-              <Text style={styles.infoValue}>Confirmed & In Processing</Text>
+              <Text style={styles.infoValue}>Confirmed & Preparing Packaging</Text>
             </View>
           </View>
 
           <View style={styles.infoRow}>
             <View style={styles.infoIconWrapper}>
-              <Calendar size={18} color={colors.gold.primary} />
+              <Calendar size={17} color={colors.gold.primary} />
             </View>
             <View style={styles.infoTextWrapper}>
               <Text style={styles.infoLabel}>Estimated Delivery</Text>
@@ -103,15 +199,34 @@ export const OrderSuccessScreen: React.FC = () => {
 
           <View style={styles.infoRow}>
             <View style={styles.infoIconWrapper}>
-              <Sparkles size={18} color={colors.gold.primary} />
+              <CreditCard size={17} color={colors.gold.primary} />
             </View>
             <View style={styles.infoTextWrapper}>
               <Text style={styles.infoLabel}>Payment Mode</Text>
-              <Text style={styles.infoValue}>
-                {paymentMethod} {paymentStatus === "Paid" ? "(Paid Online)" : ""}
-              </Text>
+              <View style={styles.paymentValueRow}>
+                <Text style={styles.infoValue}>{paymentMethod}</Text>
+                <View
+                  style={[
+                    styles.payBadge,
+                    isPaidOnline ? styles.payBadgePaid : styles.payBadgePending,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.payBadgeText,
+                      isPaidOnline
+                        ? styles.payBadgeTextPaid
+                        : styles.payBadgeTextPending,
+                    ]}
+                  >
+                    {isPaidOnline ? "PAID" : "COD"}
+                  </Text>
+                </View>
+              </View>
               {razorpayPaymentId ? (
-                <Text style={styles.infoLabel}>Payment ID: {razorpayPaymentId}</Text>
+                <Text style={styles.paymentRefText} selectable>
+                  Ref: {razorpayPaymentId}
+                </Text>
               ) : null}
             </View>
           </View>
@@ -120,112 +235,240 @@ export const OrderSuccessScreen: React.FC = () => {
 
           <View style={styles.totalRow}>
             <Text style={styles.totalLabel}>
-              {paymentStatus === "Paid" ? "Total Paid" : "Total Amount Payable"}
+              {isPaidOnline ? "Total Amount Paid" : "Total Payable on Delivery"}
             </Text>
             <Text style={styles.totalValue}>{formatCurrency(total)}</Text>
           </View>
         </View>
 
-        {/* WhatsApp Notification CTA */}
+        {/* Assurance Line */}
+        <View style={styles.assuranceRow}>
+          <ShieldCheck size={15} color={colors.gold.dark} />
+          <Text style={styles.assuranceText}>
+            100% Authentic Sacred Pooja Samagri • {APP_CONFIG.BRAND_NAME}
+          </Text>
+        </View>
+
+        {/* Secondary Actions */}
         <TouchableOpacity
           style={styles.whatsAppButton}
           onPress={handleOpenWhatsAppConfirmation}
+          activeOpacity={0.86}
         >
-          <MessageCircle size={20} color="#fff" />
+          <MessageCircle size={18} color="#FFFFFF" />
           <Text style={styles.whatsAppButtonText}>
-            {shopPhone ? "Share Order on WhatsApp with Dukandar" : "Send Receipt to WhatsApp"}
+            {shopPhone ? "Share Receipt with Dukandar" : "Send Receipt on WhatsApp"}
           </Text>
         </TouchableOpacity>
 
-        {/* Track Order Button */}
         <TouchableOpacity
-          style={styles.trackButton}
-          onPress={() => navigation.navigate("TrackOrder", { orderNumber })}
+          style={styles.homeButton}
+          onPress={() =>
+            navigation.navigate("MainTabs", { screen: "HomeTab" } as any)
+          }
+          activeOpacity={0.85}
         >
-          <Truck size={18} color={colors.gold.primary} />
-          <Text style={styles.trackButtonText}>Track Delivery Status</Text>
+          <Home size={17} color={colors.text.primary} />
+          <Text style={styles.homeButtonText}>Continue Shopping</Text>
         </TouchableOpacity>
-
-        {/* Return to Home */}
-        <View style={styles.homeBtnWrapper}>
-          <GoldButton
-            title="Return to Sanctuary"
-            icon={<Home size={18} color="#FFFFFF" />}
-            onPress={() => navigation.navigate("MainTabs", { screen: "HomeTab" } as any)}
-          />
-        </View>
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: colors.background.primary,
+  },
   container: {
     flex: 1,
     backgroundColor: colors.background.primary,
   },
   scrollContent: {
-    padding: spacing.lg,
-    paddingTop: spacing.xxl,
-    alignItems: "center",
+    padding: spacing.md,
+    paddingBottom: spacing.xxl,
+    gap: spacing.md,
   },
-  header: {
-    alignItems: "center",
-    marginBottom: spacing.lg,
-  },
-  iconCircle: {
-    width: 90,
-    height: 90,
-    borderRadius: borderRadius.full,
-    backgroundColor: colors.gold.surface,
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: spacing.md,
+  heroCard: {
+    borderRadius: borderRadius.xl,
     borderWidth: 1,
     borderColor: colors.border.gold,
+    paddingVertical: spacing.xl,
+    paddingHorizontal: spacing.lg,
+    alignItems: "center",
+    shadowColor: "#92400E",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 3,
+  },
+  heroAnimated: {
+    alignItems: "center",
+  },
+  haloOuter: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: "rgba(5, 150, 105, 0.1)",
+    borderWidth: 1.5,
+    borderColor: "rgba(217, 119, 6, 0.35)",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: spacing.md,
+  },
+  haloInner: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: "#ECFDF5",
+    borderWidth: 1,
+    borderColor: "#A7F3D0",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  statusChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: colors.border.gold,
+    borderRadius: borderRadius.full,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    marginBottom: spacing.sm,
+  },
+  statusChipText: {
+    fontSize: 9.5,
+    fontWeight: "800",
+    color: colors.gold.dark,
+    letterSpacing: 0.6,
   },
   greetingTitle: {
-    fontSize: 24,
-    fontWeight: "bold",
+    fontSize: 23,
+    fontWeight: "900",
     color: colors.text.primary,
-    marginBottom: spacing.xs,
+    textAlign: "center",
+    marginBottom: 6,
   },
   greetingSubtitle: {
-    fontSize: 14,
+    fontSize: 12.5,
     color: colors.text.secondary,
     textAlign: "center",
-    lineHeight: 20,
+    lineHeight: 18,
+    maxWidth: 310,
+  },
+  trackingTicket: {
+    backgroundColor: colors.background.card,
+    borderRadius: borderRadius.xl,
+    borderWidth: 1.5,
+    borderColor: colors.gold.primary,
+    padding: spacing.md,
+    shadowColor: "#D97706",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+  trackingHeading: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: colors.gold.dark,
+    letterSpacing: 1,
+    textAlign: "center",
+    marginBottom: spacing.xs,
+  },
+  trackingIdBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: "#FAF6F0",
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: colors.border.gold,
+    borderRadius: borderRadius.md,
     paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    marginBottom: spacing.xs,
+    gap: spacing.sm,
+  },
+  orderNumber: {
+    fontSize: 19,
+    fontWeight: "900",
+    color: colors.text.primary,
+    letterSpacing: 0.6,
+    flex: 1,
+  },
+  shareIdBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: colors.border.gold,
+    borderRadius: borderRadius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  shareIdBtnText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.gold.dark,
+  },
+  trackingHint: {
+    fontSize: 11,
+    color: colors.text.muted,
+    textAlign: "center",
+    lineHeight: 16,
+    marginBottom: spacing.md,
+  },
+  trackPrimaryBtn: {
+    backgroundColor: "#1C1917",
+    borderRadius: borderRadius.full,
+    paddingVertical: 12,
+    paddingHorizontal: spacing.md,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.16,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  trackBtnLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingLeft: 4,
+  },
+  trackPrimaryText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  arrowCircle: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: "#F59E0B",
+    alignItems: "center",
+    justifyContent: "center",
   },
   card: {
-    width: "100%",
     backgroundColor: colors.background.card,
-    borderRadius: borderRadius.md,
+    borderRadius: borderRadius.lg,
     borderWidth: 1,
     borderColor: colors.border.subtle,
     padding: spacing.md,
-    marginBottom: spacing.md,
   },
-  orderNumberRow: {
-    alignItems: "center",
-    paddingVertical: spacing.xs,
-  },
-  label: {
-    fontSize: 11,
-    color: colors.gold.primary,
-    fontWeight: "700",
-    letterSpacing: 1,
-    marginBottom: 2,
-  },
-  orderNumber: {
-    fontSize: 18,
-    fontWeight: "bold",
-    color: colors.text.primary,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: colors.border.subtle,
-    marginVertical: spacing.sm,
+  sectionLabel: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: colors.gold.dark,
+    letterSpacing: 0.9,
+    marginBottom: spacing.sm,
   },
   infoRow: {
     flexDirection: "row",
@@ -237,7 +480,9 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: borderRadius.sm,
-    backgroundColor: colors.background.secondary,
+    backgroundColor: colors.background.surface,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -249,25 +494,78 @@ const styles = StyleSheet.create({
     color: colors.text.muted,
   },
   infoValue: {
-    fontSize: 13,
-    fontWeight: "600",
+    fontSize: 13.5,
+    fontWeight: "700",
     color: colors.text.primary,
+  },
+  paymentValueRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexWrap: "wrap",
+  },
+  payBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: borderRadius.full,
+  },
+  payBadgePaid: {
+    backgroundColor: "#ECFDF5",
+    borderWidth: 1,
+    borderColor: "#A7F3D0",
+  },
+  payBadgePending: {
+    backgroundColor: "#FEF3C7",
+    borderWidth: 1,
+    borderColor: "#FDE68A",
+  },
+  payBadgeText: {
+    fontSize: 9,
+    fontWeight: "800",
+  },
+  payBadgeTextPaid: {
+    color: "#059669",
+  },
+  payBadgeTextPending: {
+    color: colors.gold.dark,
+  },
+  paymentRefText: {
+    fontSize: 11,
+    color: colors.text.muted,
+    marginTop: 2,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: colors.border.subtle,
+    marginVertical: spacing.sm,
   },
   totalRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingTop: 4,
+    paddingTop: 2,
   },
   totalLabel: {
     fontSize: 14,
-    fontWeight: "600",
+    fontWeight: "700",
     color: colors.text.secondary,
   },
   totalValue: {
-    fontSize: 18,
-    fontWeight: "bold",
+    fontSize: 19,
+    fontWeight: "900",
     color: colors.gold.primary,
+  },
+  assuranceRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 2,
+  },
+  assuranceText: {
+    fontSize: 11.5,
+    color: colors.text.muted,
+    fontWeight: "600",
   },
   whatsAppButton: {
     width: "100%",
@@ -275,35 +573,30 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "#25D366",
-    borderRadius: borderRadius.md,
-    paddingVertical: spacing.sm,
-    gap: spacing.xs,
-    marginBottom: spacing.sm,
+    borderRadius: borderRadius.full,
+    paddingVertical: 13,
+    gap: 8,
   },
   whatsAppButtonText: {
-    color: "#fff",
+    color: "#FFFFFF",
     fontSize: 14,
-    fontWeight: "bold",
+    fontWeight: "800",
   },
-  trackButton: {
+  homeButton: {
     width: "100%",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.gold.surface,
+    backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: colors.border.gold,
-    borderRadius: borderRadius.md,
-    paddingVertical: spacing.sm,
-    gap: spacing.xs,
-    marginBottom: spacing.md,
+    borderColor: colors.border.light,
+    borderRadius: borderRadius.full,
+    paddingVertical: 13,
+    gap: 8,
   },
-  trackButtonText: {
-    color: colors.gold.primary,
+  homeButtonText: {
+    color: colors.text.primary,
     fontSize: 14,
-    fontWeight: "600",
-  },
-  homeBtnWrapper: {
-    width: "100%",
+    fontWeight: "700",
   },
 });

@@ -15,6 +15,7 @@ import {
   Package,
   Heart,
   Truck,
+  MapPin,
   MessageCircle,
   Briefcase,
   Store,
@@ -187,6 +188,33 @@ export const ProfileScreen: React.FC = () => {
             <View style={styles.menuLeft}>
               <Truck size={18} color={colors.gold.primary} />
               <Text style={styles.menuLabel}>Track Any Order</Text>
+            </View>
+            <ChevronRight size={18} color={colors.text.muted} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() =>
+              user
+                ? navigation.navigate("SavedAddresses")
+                : navigation.navigate("Login", { redirectTo: "MainTabs" })
+            }
+          >
+            <View style={styles.menuLeft}>
+              <MapPin size={18} color={colors.gold.primary} />
+              <View>
+                <Text style={styles.menuLabel}>Saved Delivery Addresses</Text>
+                {user && (
+                  <Text style={styles.menuSubLabel}>
+                    {profile?.addresses && profile.addresses.length > 0
+                      ? `${profile.addresses.length} saved • ${
+                          (profile.addresses.find((a) => a.isDefault) || profile.addresses[0])
+                            .city
+                        }`
+                      : "Save address once for 1-tap checkout"}
+                  </Text>
+                )}
+              </View>
             </View>
             <ChevronRight size={18} color={colors.text.muted} />
           </TouchableOpacity>
@@ -479,6 +507,11 @@ const styles = StyleSheet.create({
   menuLabel: {
     fontSize: 14,
     color: colors.text.primary,
+  },
+  menuSubLabel: {
+    fontSize: 11,
+    color: colors.text.muted,
+    marginTop: 1,
   },
   brandFooter: {
     alignItems: "center",

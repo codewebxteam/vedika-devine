@@ -35,6 +35,7 @@ export async function POST(req: NextRequest) {
       items: body?.items,
       shippingAddress: body?.shippingAddress,
       deliveryNote: body?.deliveryNote,
+      saveAddress: body?.saveAddress !== false,
     });
 
     return NextResponse.json(

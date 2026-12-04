@@ -2,6 +2,7 @@ export type UserRole = "customer" | "admin" | "dealer" | "dealer_pending";
 
 export interface Address {
   id?: string;
+  label?: string;
   fullName: string;
   phone: string;
   street: string;

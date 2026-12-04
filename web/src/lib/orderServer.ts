@@ -1,10 +1,10 @@
 import crypto from "crypto";
 import Razorpay from "razorpay";
-import { FieldValue, getAdminDb } from "./firebaseAdmin";
+import { FieldValue, getAdminDb, DocRefLike, DocSnapshotLike, TransactionLike } from "./firebaseAdmin";
 import { APP_CONFIG, COLLECTIONS, ORDER_STATUS } from "@backend/config/constants";
 import { Order, OrderItem } from "@backend/types/order";
 import { Address } from "@backend/types/user";
-import { generateOrderNumber } from "@backend/utils/formatters";
+import { generateOrderNumber, mergeAddressIntoList } from "@backend/utils/formatters";
 
 export class OrderValidationError extends Error {
   status: number;
@@ -27,6 +27,7 @@ export interface ValidatedOrderComputation {
   total: number;
   amountInPaise: number;
   shippingAddress: Address;
+  cleanShippingAddress: Address;
 }
 
 export function getRazorpayClient(): {
@@ -201,7 +202,32 @@ export async function computeAuthoritativeOrder(params: {
     total,
     amountInPaise,
     shippingAddress,
+    cleanShippingAddress: baseAddress,
   };
+}
+
+function applyUserAddressTxUpdate(
+  tx: TransactionLike,
+  userRef: DocRefLike,
+  userSnap: DocSnapshotLike | null,
+  address: Address | undefined,
+  now: number
+): void {
+  if (!userSnap?.exists || !address) return;
+  const userData = userSnap.data() || {};
+  const nextAddresses = mergeAddressIntoList(
+    userData.addresses as Address[] | undefined,
+    address
+  );
+  const updates: Record<string, any> = {
+    addresses: nextAddresses,
+    updatedAt: now,
+  };
+  const cleanPhone = String(address.phone || "").replace(/[^0-9]/g, "").slice(-10);
+  if (!userData.phoneNumber && cleanPhone.length === 10) {
+    updates.phoneNumber = cleanPhone;
+  }
+  tx.update(userRef, updates);
 }
 
 function getEstimatedDeliveryDate(): string {
@@ -222,6 +248,7 @@ export async function createVerifiedCodOrder(params: {
   items: unknown;
   shippingAddress: unknown;
   deliveryNote?: unknown;
+  saveAddress?: boolean;
 }): Promise<Order> {
   const db = getAdminDb();
   const computed = await computeAuthoritativeOrder({
@@ -257,7 +284,12 @@ export async function createVerifiedCodOrder(params: {
     const productRefs = computed.items.map((it) =>
       db.collection(COLLECTIONS.PRODUCTS).doc(it.productId)
     );
-    const productSnaps = await Promise.all(productRefs.map((ref) => tx.get(ref)));
+    const shouldSaveAddr = params.saveAddress !== false;
+    const userRef = db.collection(COLLECTIONS.USERS).doc(params.userId);
+    const [productSnaps, userSnap] = await Promise.all([
+      Promise.all(productRefs.map((ref) => tx.get(ref))),
+      shouldSaveAddr ? tx.get(userRef) : Promise.resolve(null),
+    ]);
 
     productSnaps.forEach((snap, idx) => {
       const item = computed.items[idx];
@@ -277,6 +309,15 @@ export async function createVerifiedCodOrder(params: {
 
     tx.set(orderRef, fullOrder);
     tx.delete(db.collection(COLLECTIONS.CARTS).doc(params.userId));
+    if (shouldSaveAddr) {
+      applyUserAddressTxUpdate(
+        tx,
+        userRef,
+        userSnap,
+        computed.cleanShippingAddress,
+        createdAt
+      );
+    }
   });
 
   return fullOrder;
@@ -418,7 +459,12 @@ export async function fulfillRazorpayOrder(params: {
     const productRefs = sessionItems.map((it) =>
       db.collection(COLLECTIONS.PRODUCTS).doc(it.productId)
     );
-    const productSnaps = await Promise.all(productRefs.map((ref) => tx.get(ref)));
+    const shouldSaveAddr = session.saveAddress !== false;
+    const userRef = db.collection(COLLECTIONS.USERS).doc(String(session.userId));
+    const [productSnaps, userSnap] = await Promise.all([
+      Promise.all(productRefs.map((ref) => tx.get(ref))),
+      shouldSaveAddr ? tx.get(userRef) : Promise.resolve(null),
+    ]);
 
     productSnaps.forEach((snap, idx) => {
       const item = sessionItems[idx];
@@ -464,6 +510,15 @@ export async function fulfillRazorpayOrder(params: {
       completedAt: now,
     });
     tx.delete(db.collection(COLLECTIONS.CARTS).doc(String(session.userId)));
+    if (shouldSaveAddr) {
+      applyUserAddressTxUpdate(
+        tx,
+        userRef,
+        userSnap,
+        (session.cleanShippingAddress || session.shippingAddress) as Address,
+        now
+      );
+    }
 
     return newOrder;
   });

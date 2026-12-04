@@ -65,6 +65,8 @@ export async function POST(req: NextRequest) {
       amountInPaise: computed.amountInPaise,
       currency: "INR",
       shippingAddress: computed.shippingAddress,
+      cleanShippingAddress: computed.cleanShippingAddress,
+      saveAddress: body?.saveAddress !== false,
       status: "created",
       createdAt: Date.now(),
     });

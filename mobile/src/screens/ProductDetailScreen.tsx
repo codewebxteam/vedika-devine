@@ -33,6 +33,7 @@ import { useWishlist } from "../context/WishlistContext";
 import { useAuth } from "../context/AuthContext";
 import { LuxuryHeader } from "../components/LuxuryHeader";
 import { GoldButton } from "../components/GoldButton";
+import { useStrictBottomInset } from "../components/SafeBottomBoundary";
 import { RootStackParamList } from "../navigation/types";
 
 type DetailRouteProp = RouteProp<RootStackParamList, "ProductDetail">;
@@ -42,6 +43,7 @@ export const ProductDetailScreen: React.FC = () => {
   const route = useRoute<DetailRouteProp>();
   const navigation = useNavigation<DetailNavProp>();
   const { productId } = route.params;
+  const bottomSafe = useStrictBottomInset();
 
   const { user } = useAuth();
   const { addToCart } = useCart();
@@ -101,7 +103,7 @@ export const ProductDetailScreen: React.FC = () => {
       return;
     }
     if (!user) {
-      navigation.navigate("Login", { redirectTo: "Checkout", reason: "checkout" });
+      navigation.navigate("Login", { reason: "checkout" });
       return;
     }
     const added = addToCart(product, quantity);
@@ -332,11 +334,11 @@ export const ProductDetailScreen: React.FC = () => {
         </View>
 
         {/* Extra Bottom Padding for Sticky Bottom Bar */}
-        <View style={{ height: 100 }} />
+        <View style={{ height: 96 + bottomSafe }} />
       </ScrollView>
 
       {/* Sticky Bottom Action Bar */}
-      <View style={styles.bottomBar}>
+      <View style={[styles.bottomBar, { paddingBottom: bottomSafe + 4, paddingTop: 10 }]}>
         {/* Quantity Controls */}
         <View style={styles.qtyContainer}>
           <TouchableOpacity

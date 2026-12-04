@@ -160,6 +160,18 @@ export const OrdersScreen: React.FC = () => {
                 )}
               </View>
 
+              {(item.courierPartner || item.trackingNumber || item.estimatedDelivery) &&
+                item.status !== "Cancelled" && (
+                  <View style={styles.trackingPreviewStrip}>
+                    <Truck size={12} color={colors.gold.dark} />
+                    <Text style={styles.trackingPreviewText} numberOfLines={1}>
+                      {item.courierPartner
+                        ? `${item.courierPartner}${item.trackingNumber ? ` • AWB: ${item.trackingNumber}` : ""}`
+                        : `Est. Delivery: ${item.estimatedDelivery}`}
+                    </Text>
+                  </View>
+                )}
+
               <View style={styles.divider} />
 
               {/* Order Footer */}
@@ -258,6 +270,22 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: colors.gold.primary,
     marginTop: 2,
+  },
+  trackingPreviewStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: colors.gold.surface,
+    borderRadius: borderRadius.sm,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    marginTop: spacing.xs,
+  },
+  trackingPreviewText: {
+    flex: 1,
+    fontSize: 11,
+    fontWeight: "600",
+    color: colors.gold.dark,
   },
   orderFooter: {
     flexDirection: "row",

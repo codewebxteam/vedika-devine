@@ -72,7 +72,7 @@ const loadRazorpayScript = (): Promise<boolean> => {
 export default function CheckoutPage() {
   const router = useRouter();
   const { items, subtotal, clearCart } = useCart();
-  const { user, profile, loading: authLoading } = useAuth();
+  const { user, profile, loading: authLoading, addOrUpdateAddress } = useAuth();
 
   // Redirect unauthenticated users to Login so every order is tied to a real User ID
   useEffect(() => {
@@ -89,6 +89,7 @@ export default function CheckoutPage() {
   const [stateName, setStateName] = useState(profile?.addresses?.[0]?.state || "Uttar Pradesh");
   const [pincode, setPincode] = useState(profile?.addresses?.[0]?.pincode || "");
   const [email, setEmail] = useState(user?.email || "");
+  const [saveAddress, setSaveAddress] = useState(true);
   const [showExtraFields, setShowExtraFields] = useState(false);
   const [deliveryNote, setDeliveryNote] = useState("");
 
@@ -99,10 +100,15 @@ export default function CheckoutPage() {
   // Auto-populate when user / profile loads
   useEffect(() => {
     if (profile) {
-      if (!fullName && profile.displayName) setFullName(profile.displayName);
-      if (!phone && profile.phoneNumber) setPhone(profile.phoneNumber);
-      if (profile.addresses && profile.addresses.length > 0) {
-        const defaultAddr = profile.addresses.find((a) => a.isDefault) || profile.addresses[0];
+      const defaultAddr =
+        profile.addresses?.find((a) => a.isDefault) || profile.addresses?.[0];
+      if (!fullName && (defaultAddr?.fullName || profile.displayName)) {
+        setFullName(defaultAddr?.fullName || profile.displayName || "");
+      }
+      if (!phone && (defaultAddr?.phone || profile.phoneNumber)) {
+        setPhone(defaultAddr?.phone || profile.phoneNumber || "");
+      }
+      if (defaultAddr) {
         if (!street && defaultAddr.street) setStreet(defaultAddr.street);
         if (!city && defaultAddr.city) setCity(defaultAddr.city);
         if (defaultAddr.state) setStateName(defaultAddr.state);
@@ -216,6 +222,20 @@ export default function CheckoutPage() {
       const resolvedEmail =
         user.email || email.trim() || `${cleanPhone}@vedikadivine.com`;
 
+      if (saveAddress) {
+        try {
+          await addOrUpdateAddress({
+            ...shippingAddressPayload,
+            isDefault:
+              !profile?.addresses || profile.addresses.length === 0
+                ? true
+                : undefined,
+          });
+        } catch (saveErr) {
+          console.warn("Could not pre-save web address:", saveErr);
+        }
+      }
+
       // 1. Server-verified Cash on Delivery (COD) flow (server computes prices from Firestore)
       if (paymentMethod === PAYMENT_METHODS.COD) {
         const codRes = await fetch("/api/orders/create-cod", {
@@ -229,6 +249,7 @@ export default function CheckoutPage() {
             shippingAddress: shippingAddressPayload,
             deliveryNote: deliveryNote.trim(),
             userEmail: resolvedEmail,
+            saveAddress,
           }),
         });
         const codRaw = await codRes.text();
@@ -268,6 +289,7 @@ export default function CheckoutPage() {
           shippingAddress: shippingAddressPayload,
           deliveryNote: deliveryNote.trim(),
           userEmail: resolvedEmail,
+          saveAddress,
         }),
       });
 
@@ -595,6 +617,18 @@ export default function CheckoutPage() {
                   </div>
                 </div>
               )}
+
+              <label className="flex items-center gap-2.5 pt-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={saveAddress}
+                  onChange={(e) => setSaveAddress(e.target.checked)}
+                  className="w-4 h-4 rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                />
+                <span className="text-xs font-medium text-stone-700">
+                  Save this delivery address to my account for faster checkout
+                </span>
+              </label>
             </div>
           </div>
 

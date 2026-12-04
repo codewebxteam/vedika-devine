@@ -12,6 +12,7 @@ import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs } from "
 import { auth, db, googleProvider } from "../config/firebase";
 import { COLLECTIONS } from "../config/constants";
 import { UserProfile, Address, UserRole, DealerInfo } from "../types/user";
+import { mergeAddressIntoList } from "../utils/formatters";
 
 /**
  * Known store administrator email addresses that automatically receive admin privileges.
@@ -399,35 +400,38 @@ export const updateUserProfileData = async (
 };
 
 export const saveUserAddress = async (uid: string, address: Address): Promise<Address[]> => {
-  try {
-    const docRef = doc(db, COLLECTIONS.USERS, uid);
-    const profile = await getUserProfile(uid);
-    let addresses = [...(profile?.addresses || [])];
+  const docRef = doc(db, COLLECTIONS.USERS, uid);
+  const snap = await getDoc(docRef);
+  let profile = snap.exists() ? (snap.data() as UserProfile) : null;
 
-    const addressId = address.id || `addr_${Date.now()}`;
-    const newAddress: Address = { ...address, id: addressId };
-
-    if (newAddress.isDefault || addresses.length === 0) {
-      addresses = addresses.map((a) => ({ ...a, isDefault: false }));
-      newAddress.isDefault = true;
-    }
-
-    const existingIdx = addresses.findIndex((a) => a.id === addressId);
-    if (existingIdx >= 0) {
-      addresses[existingIdx] = newAddress;
-    } else {
-      addresses.push(newAddress);
-    }
-
-    await setDoc(docRef, {
-      addresses,
-      updatedAt: Date.now(),
-    }, { merge: true });
-    return addresses;
-  } catch (error) {
-    console.warn("Could not save address to Firestore:", error);
-    return [];
+  // Ensure the user document exists (with valid role for Firestore rules) before writing addresses
+  if (!profile && auth.currentUser && auth.currentUser.uid === uid) {
+    profile = await ensureUserDocumentInFirestore(
+      auth.currentUser,
+      address.fullName,
+      address.phone
+    );
   }
+
+  const addresses = mergeAddressIntoList(profile?.addresses, address);
+  const cleanPhone = String(address.phone || "").replace(/[^0-9]/g, "").slice(-10);
+  const updates: Record<string, any> = {
+    addresses,
+    updatedAt: Date.now(),
+  };
+
+  if (!profile) {
+    updates.uid = uid;
+    updates.role = isAuthorizedAdminEmail(auth.currentUser?.email) ? "admin" : "customer";
+    if (auth.currentUser?.email) updates.email = auth.currentUser.email;
+    if (address.fullName?.trim()) updates.displayName = address.fullName.trim();
+  }
+  if (!profile?.phoneNumber && cleanPhone.length === 10) {
+    updates.phoneNumber = cleanPhone;
+  }
+
+  await setDoc(docRef, updates, { merge: true });
+  return addresses;
 };
 
 export const deleteUserAddress = async (uid: string, addressId: string): Promise<Address[]> => {

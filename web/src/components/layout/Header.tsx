@@ -460,6 +460,13 @@ export const Header: React.FC = () => {
           <span>Wholesale</span>
         </Link>
         <Link
+          href="/orders"
+          className="px-3 py-1 rounded-full text-[11px] font-medium bg-white text-stone-700 hover:bg-amber-100 border border-amber-200/80 transition-colors shrink-0 flex items-center gap-1"
+        >
+          <PackageCheck className="w-3 h-3 text-amber-600" />
+          <span>My Orders</span>
+        </Link>
+        <Link
           href="/track-order"
           className="px-3 py-1 rounded-full text-[11px] font-medium bg-white text-stone-700 hover:bg-amber-100 border border-amber-200/80 transition-colors shrink-0 flex items-center gap-1"
         >
@@ -645,12 +652,28 @@ export const Header: React.FC = () => {
               </span>
             </Link>
             <Link
+              href="/orders"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center gap-2.5 py-2 px-2 rounded-xl text-stone-800 hover:bg-amber-50 font-semibold text-xs"
+            >
+              <PackageCheck className="w-4 h-4 text-amber-600" />
+              <span>My Orders & Invoices</span>
+            </Link>
+            <Link
               href="/track-order"
               onClick={() => setMobileMenuOpen(false)}
               className="flex items-center gap-2.5 py-2 px-2 rounded-xl text-stone-800 hover:bg-amber-50 font-semibold text-xs"
             >
               <Truck className="w-4 h-4 text-amber-600" />
               <span>Track Consignment</span>
+            </Link>
+            <Link
+              href="/profile"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center gap-2.5 py-2 px-2 rounded-xl text-stone-800 hover:bg-amber-50 font-semibold text-xs"
+            >
+              <UserIcon className="w-4 h-4 text-amber-600" />
+              <span>Account & Saved Addresses</span>
             </Link>
             <Link
               href="/wishlist"

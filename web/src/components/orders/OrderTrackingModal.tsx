@@ -18,7 +18,7 @@ import {
   ShieldCheck,
   AlertCircle,
 } from "lucide-react";
-import { Order, OrderStatus, formatCurrency, formatDate } from "@backend/index";
+import { Order, OrderStatus, formatCurrency, formatDate, APP_CONFIG } from "@backend/index";
 
 interface OrderTrackingModalProps {
   order: Order | null;
@@ -207,6 +207,15 @@ export const OrderTrackingModal: React.FC<OrderTrackingModalProps> = ({
                 )}
               </div>
 
+              {order.dispatchNotes && (
+                <div className="p-3 rounded-xl bg-stone-800/80 border border-stone-700 text-xs text-stone-200">
+                  <span className="text-[10px] text-amber-400 uppercase tracking-wider font-bold block mb-0.5">
+                    Dispatch Note
+                  </span>
+                  {order.dispatchNotes}
+                </div>
+              )}
+
               {order.trackingUrl && (
                 <div className="pt-2 border-t border-stone-800 flex justify-end">
                   <a
@@ -341,7 +350,7 @@ export const OrderTrackingModal: React.FC<OrderTrackingModalProps> = ({
           <div className="p-3.5 rounded-2xl bg-[#FFFDF9] border border-amber-200 flex flex-wrap justify-between items-center gap-2 text-[11px] text-stone-600">
             <span className="flex items-center gap-1.5">
               <PhoneCall className="w-3.5 h-3.5 text-amber-700" />
-              <span>Need help with delivery? WhatsApp Support: <strong>+91 9129598282</strong></span>
+              <span>Need help with delivery? WhatsApp Support: <strong>{APP_CONFIG.SUPPORT_PHONE}</strong></span>
             </span>
             <Link
               href="/contact"

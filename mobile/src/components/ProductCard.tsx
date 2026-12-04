@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text, StyleSheet, Image, TouchableOpacity, Dimensions } from "react-native";
 import { useNavigation } from "@react-navigation/native";
-import { Heart, Plus, Star } from "lucide-react-native";
+import { Heart, Plus, Star, Check } from "lucide-react-native";
 import { COLORS, SPACING, RADIUS } from "../theme/colors";
 import { useCart, CartProduct } from "../context/CartContext";
 import { useWishlist } from "../context/WishlistContext";
@@ -16,8 +16,12 @@ interface ProductCardProps {
 
 export const ProductCard: React.FC<ProductCardProps> = ({ product, onPress }) => {
   const navigation = useNavigation<any>();
-  const { addToCart } = useCart();
+  const { addToCart, items } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
+  const inCart = items.some((i) => i.product.id === product.id);
+  const isOutOfStock =
+    product.isAvailable === false ||
+    (typeof product.stock === "number" && product.stock <= 0);
 
   const handlePress = () => {
     if (onPress) {
@@ -48,6 +52,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onPress }) =>
           source={{
             uri:
               product.thumbnail ||
+              product.images?.[0] ||
               "https://images.unsplash.com/photo-1603006905003-be475563bc59?auto=format&fit=crop&w=600&q=80",
           }}
           style={styles.image}
@@ -103,13 +108,23 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onPress }) =>
             )}
           </View>
 
-          <TouchableOpacity
-            style={styles.addButton}
-            onPress={() => addToCart(product, 1)}
-            activeOpacity={0.7}
-          >
-            <Plus size={16} color="#FFFFFF" strokeWidth={3} />
-          </TouchableOpacity>
+          {isOutOfStock ? (
+            <View style={styles.outOfStockPill}>
+              <Text style={styles.outOfStockPillText}>Out of Stock</Text>
+            </View>
+          ) : (
+            <TouchableOpacity
+              style={[styles.addButton, inCart && styles.addButtonInCart]}
+              onPress={() => addToCart(product, 1)}
+              activeOpacity={0.7}
+            >
+              {inCart ? (
+                <Check size={15} color="#FFFFFF" strokeWidth={3} />
+              ) : (
+                <Plus size={16} color="#FFFFFF" strokeWidth={3} />
+              )}
+            </TouchableOpacity>
+          )}
         </View>
       </View>
     </TouchableOpacity>
@@ -233,5 +248,20 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 3,
     elevation: 3,
+  },
+  addButtonInCart: {
+    backgroundColor: "#15803D",
+    shadowColor: "#15803D",
+  },
+  outOfStockPill: {
+    backgroundColor: "#FEE2E2",
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  outOfStockPillText: {
+    fontSize: 9,
+    fontWeight: "700",
+    color: "#B91C1C",
   },
 });

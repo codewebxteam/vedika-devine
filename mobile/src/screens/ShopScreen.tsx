@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   View,
   Text,
@@ -12,8 +12,13 @@ import {
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Search, SlidersHorizontal, X } from "lucide-react-native";
-import { getProducts, getCategories } from "@vedika/backend";
-import { Product, Category } from "@vedika/backend";
+import {
+  getProducts,
+  getCategories,
+  CATEGORIES,
+  Product,
+  Category,
+} from "@vedika/backend";
 import { colors, typography, spacing, borderRadius } from "../theme/colors";
 import { ProductCard } from "../components/ProductCard";
 import { CategoryChip } from "../components/CategoryChip";
@@ -22,41 +27,53 @@ import { RootStackParamList, MainTabParamList } from "../navigation/types";
 
 type ShopNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type ShopRouteProp = RouteProp<MainTabParamList, "ShopTab">;
+type SortOptionValue = "popular" | "price-asc" | "price-desc" | "rating";
 
 export const ShopScreen: React.FC = () => {
   const navigation = useNavigation<ShopNavigationProp>();
   const route = useRoute<ShopRouteProp>();
 
   const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
+  const [categories, setCategories] = useState<Category[]>([...CATEGORIES]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(route.params?.searchQuery || "");
+  const [appliedQuery, setAppliedQuery] = useState(route.params?.searchQuery || "");
   const [selectedCategory, setSelectedCategory] = useState<string>(
     route.params?.categorySlug || "all"
   );
-  const [sortBy, setSortBy] = useState<"price-asc" | "price-desc" | "rating" | "popular" | undefined>(
-    "popular"
-  );
+  const [sortBy, setSortBy] = useState<SortOptionValue>("popular");
   const [showSortModal, setShowSortModal] = useState(false);
 
+  // Sync incoming navigation params cleanly (e.g. clicking a category on HomeScreen)
   useEffect(() => {
-    if (route.params?.categorySlug) {
-      setSelectedCategory(route.params.categorySlug);
+    if (route.params?.categorySlug !== undefined) {
+      setSelectedCategory(route.params.categorySlug || "all");
     }
-  }, [route.params?.categorySlug]);
+    if (route.params?.searchQuery !== undefined) {
+      const nextQ = route.params.searchQuery || "";
+      setSearchQuery(nextQ);
+      setAppliedQuery(nextQ);
+    }
+  }, [route.params?.categorySlug, route.params?.searchQuery, route.params?.filterNonce]);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const [fetchedCategories, fetchedProducts] = await Promise.all([
         getCategories(),
         getProducts({
           category: selectedCategory === "all" ? undefined : selectedCategory,
-          searchQuery: searchQuery.trim() || undefined,
-          sortBy: sortBy,
+          searchQuery: appliedQuery.trim() || undefined,
+          sortBy,
         }),
       ]);
-      setCategories(fetchedCategories);
+
+      if (fetchedCategories && fetchedCategories.length > 0) {
+        setCategories(fetchedCategories);
+      } else {
+        setCategories([...CATEGORIES]);
+      }
+
       setProducts(fetchedProducts);
     } catch (err) {
       console.warn("Failed to load shop products:", err);
@@ -64,15 +81,27 @@ export const ShopScreen: React.FC = () => {
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, [selectedCategory, appliedQuery, sortBy]);
 
   useEffect(() => {
-    loadData();
-  }, [selectedCategory, sortBy]);
-
-  const handleSearchSubmit = () => {
     setLoading(true);
     loadData();
+  }, [loadData]);
+
+  const handleSearchSubmit = () => {
+    setAppliedQuery(searchQuery.trim());
+  };
+
+  const handleClearSearch = () => {
+    setSearchQuery("");
+    setAppliedQuery("");
+  };
+
+  const handleResetAll = () => {
+    setSelectedCategory("all");
+    setSearchQuery("");
+    setAppliedQuery("");
+    setSortBy("popular");
   };
 
   const handleRefresh = () => {
@@ -80,22 +109,18 @@ export const ShopScreen: React.FC = () => {
     loadData();
   };
 
-  const sortOptions = [
-    { label: "Bestsellers & Popular", value: "popular" },
+  const sortOptions: { label: string; value: SortOptionValue }[] = [
+    { label: "Most Popular", value: "popular" },
+    { label: "Highest Rated ★", value: "rating" },
     { label: "Price: Low to High (कम से ज्यादा)", value: "price-asc" },
     { label: "Price: High to Low (ज्यादा से कम)", value: "price-desc" },
-    { label: "Highest Customer Rating", value: "rating" },
   ];
 
   return (
     <View style={styles.container}>
-      <LuxuryHeader
-        title="Royal Collection"
-        subtitle="Pure Pooja Samagri, Ghee Diyas & Hawan Essentials"
-        showBack={false}
-      />
+      <LuxuryHeader title="Collection" showBack={false} />
 
-      {/* Search Bar & Filter Toggle */}
+      {/* Search Bar & Sort Toggle */}
       <View style={styles.searchContainer}>
         <View style={styles.searchBar}>
           <Search size={18} color={colors.text.tertiary} />
@@ -109,12 +134,7 @@ export const ShopScreen: React.FC = () => {
             returnKeyType="search"
           />
           {searchQuery.length > 0 && (
-            <TouchableOpacity
-              onPress={() => {
-                setSearchQuery("");
-                loadData();
-              }}
-            >
+            <TouchableOpacity onPress={handleClearSearch} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
               <X size={16} color={colors.text.tertiary} />
             </TouchableOpacity>
           )}
@@ -140,7 +160,7 @@ export const ShopScreen: React.FC = () => {
                 sortBy === opt.value && styles.sortOptionItemActive,
               ]}
               onPress={() => {
-                setSortBy(opt.value as any);
+                setSortBy(opt.value);
                 setShowSortModal(false);
               }}
             >
@@ -157,12 +177,12 @@ export const ShopScreen: React.FC = () => {
         </View>
       )}
 
-      {/* Category Pills Bar */}
+      {/* Real Firestore Category Pills Bar */}
       <View style={styles.categoryBar}>
         <FlatList
           horizontal
           showsHorizontalScrollIndicator={false}
-          data={[{ id: "all", name: "All Essentials", slug: "all" }, ...categories]}
+          data={[{ id: "all", name: "All Collections", slug: "all" }, ...categories]}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.categoryList}
           renderItem={({ item }) => (
@@ -175,11 +195,23 @@ export const ShopScreen: React.FC = () => {
         />
       </View>
 
+      {/* Active Result Summary Strip (Matches Website) */}
+      <View style={styles.resultsStrip}>
+        <Text style={styles.resultsCount}>
+          Showing <Text style={styles.resultsCountBold}>{products.length}</Text> sacred offerings
+        </Text>
+        {(selectedCategory !== "all" || appliedQuery.length > 0) && (
+          <TouchableOpacity onPress={handleResetAll}>
+            <Text style={styles.resetInlineText}>Reset Filters</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
       {/* Product Results Grid */}
       {loading ? (
         <View style={styles.loaderContainer}>
           <ActivityIndicator size="large" color={colors.gold.primary} />
-          <Text style={styles.loaderText}>Loading divine creations...</Text>
+          <Text style={styles.loaderText}>Loading sacred offerings...</Text>
         </View>
       ) : (
         <FlatList
@@ -200,14 +232,11 @@ export const ShopScreen: React.FC = () => {
             <View style={styles.emptyContainer}>
               <Text style={styles.emptyTitle}>No Sacred Items Found</Text>
               <Text style={styles.emptySubtitle}>
-                Try adjusting your search or category filter.
+                No sacred offerings found matching your filter criteria.
               </Text>
               <TouchableOpacity
                 style={styles.clearFilterButton}
-                onPress={() => {
-                  setSelectedCategory("all");
-                  setSearchQuery("");
-                }}
+                onPress={handleResetAll}
               >
                 <Text style={styles.clearFilterText}>Reset Filters</Text>
               </TouchableOpacity>
@@ -309,6 +338,26 @@ const styles = StyleSheet.create({
   categoryList: {
     paddingHorizontal: spacing.md,
     gap: spacing.xs,
+  },
+  resultsStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.xs,
+  },
+  resultsCount: {
+    fontSize: 12,
+    color: colors.text.muted,
+  },
+  resultsCountBold: {
+    fontWeight: "bold",
+    color: colors.text.primary,
+  },
+  resetInlineText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.status.error,
   },
   loaderContainer: {
     flex: 1,

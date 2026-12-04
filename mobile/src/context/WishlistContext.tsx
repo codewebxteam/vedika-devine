@@ -1,6 +1,12 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import {
+  getProductById,
+  getUserWishlist,
+  toggleWishlistItem,
+} from "@vedika/backend";
 import { CartProduct } from "./CartContext";
+import { useAuth } from "./AuthContext";
 
 interface WishlistContextType {
   items: CartProduct[];
@@ -16,6 +22,7 @@ const WishlistContext = createContext<WishlistContextType>({} as WishlistContext
 const WISHLIST_STORAGE_KEY = "@vedika_wishlist_items";
 
 export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user } = useAuth();
   const [wishlistItems, setWishlistItems] = useState<CartProduct[]>([]);
 
   useEffect(() => {
@@ -31,6 +38,36 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     })();
   }, []);
 
+  // Sync wishlist with Firestore when authenticated (matches Website WishlistContext)
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+
+    (async () => {
+      try {
+        const remoteIds = await getUserWishlist(user.uid);
+        if (!active || !remoteIds || remoteIds.length === 0) return;
+
+        const fetchedProducts = await Promise.all(
+          remoteIds.map((id) => getProductById(id))
+        );
+        if (!active) return;
+
+        const validProducts = fetchedProducts.filter(Boolean) as unknown as CartProduct[];
+        if (validProducts.length > 0) {
+          setWishlistItems(validProducts);
+          await AsyncStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(validProducts));
+        }
+      } catch (e) {
+        console.warn("Failed to sync wishlist from Firestore:", e);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
   const saveWishlist = async (items: CartProduct[]) => {
     setWishlistItems(items);
     try {
@@ -42,18 +79,27 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const toggleWishlist = (product: CartProduct) => {
     const exists = wishlistItems.some((i) => i.id === product.id);
-    let updated: CartProduct[];
-    if (exists) {
-      updated = wishlistItems.filter((i) => i.id !== product.id);
-    } else {
-      updated = [...wishlistItems, product];
-    }
+    const updated = exists
+      ? wishlistItems.filter((i) => i.id !== product.id)
+      : [...wishlistItems, product];
     saveWishlist(updated);
+
+    if (user) {
+      toggleWishlistItem(user.uid, product.id).catch((e) =>
+        console.warn("Wishlist Firestore toggle failed:", e)
+      );
+    }
   };
 
   const removeFromWishlist = (productId: string) => {
     const updated = wishlistItems.filter((i) => i.id !== productId);
     saveWishlist(updated);
+
+    if (user && wishlistItems.some((i) => i.id === productId)) {
+      toggleWishlistItem(user.uid, productId).catch((e) =>
+        console.warn("Wishlist Firestore remove failed:", e)
+      );
+    }
   };
 
   const clearWishlist = () => {

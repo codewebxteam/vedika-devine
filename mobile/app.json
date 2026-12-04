@@ -5,13 +5,9 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FFFDF9",
     "scheme": "vedikadivine",
-    "splash": {
-      "image": "./assets/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#0C0A09"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.vedikadivine.app"
@@ -19,12 +15,17 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0C0A09"
+        "backgroundColor": "#FFFDF9"
       },
       "package": "com.vedikadivine.app"
     },
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "381373db-b4aa-4bf6-914d-7f06d1c02a21"
+      }
     }
   }
 }

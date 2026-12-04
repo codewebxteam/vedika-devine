@@ -6,29 +6,61 @@ import {
   ScrollView,
   Image,
   TouchableOpacity,
-  FlatList,
   RefreshControl,
   Linking,
+  ActivityIndicator,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
-import { Sparkles, MessageCircle, ShieldCheck, Flame, ChevronRight, Truck, ArrowRight } from "lucide-react-native";
+import {
+  Sparkles,
+  ShieldCheck,
+  Flame,
+  ChevronRight,
+  Truck,
+  ArrowRight,
+} from "lucide-react-native";
 import { COLORS, SPACING, RADIUS } from "../theme/colors";
 import { LuxuryHeader } from "../components/LuxuryHeader";
+import { HomeHeroShowcase } from "../components/HomeHeroShowcase";
 import { ProductCard } from "../components/ProductCard";
-import { getProducts, Product, CATEGORIES } from "@backend/index";
+import {
+  getProducts,
+  getFeaturedProducts,
+  getCategories,
+  Product,
+  Category,
+  CATEGORIES,
+  APP_CONFIG,
+} from "@vedika/backend";
 
 export const HomeScreen: React.FC = () => {
   const navigation = useNavigation<any>();
-  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([...CATEGORIES]);
+  const [featuredProducts, setFeaturedProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const loadData = async () => {
     try {
-      const data = await getProducts();
-      setProducts(data);
+      const [fetchedCategories, fetchedFeatured, allProducts] = await Promise.all([
+        getCategories(),
+        getFeaturedProducts(8),
+        getProducts(),
+      ]);
+
+      if (fetchedCategories && fetchedCategories.length > 0) {
+        setCategories(fetchedCategories);
+      } else {
+        setCategories([...CATEGORIES]);
+      }
+
+      if (fetchedFeatured && fetchedFeatured.length > 0) {
+        setFeaturedProducts(fetchedFeatured);
+      } else {
+        setFeaturedProducts(allProducts.slice(0, 8));
+      }
     } catch (e) {
-      console.warn("Error loading home products:", e);
+      console.warn("Error loading home data:", e);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -40,10 +72,12 @@ export const HomeScreen: React.FC = () => {
   }, []);
 
   const handleWhatsAppSupport = () => {
-    Linking.openURL("https://wa.me/918874205655?text=Namaste%20Vedika%20Divine,%20I%20have%20an%20enquiry%20regarding%20pooja%20samagri.");
+    Linking.openURL(
+      `https://wa.me/91${APP_CONFIG.PHONE_RAW}?text=${encodeURIComponent(
+        "Namaste Vedika Divine, I have an enquiry regarding sacred pooja samagri."
+      )}`
+    );
   };
-
-  const bestsellers = products.slice(0, 6);
 
   return (
     <View style={styles.container}>
@@ -59,77 +93,58 @@ export const HomeScreen: React.FC = () => {
               setRefreshing(true);
               loadData();
             }}
-            tintColor={COLORS.goldLight}
+            tintColor={COLORS.gold}
           />
         }
       >
-        {/* 1. Hero Luxury Banner */}
-        <View style={styles.heroBanner}>
-          <View style={styles.tagBadge}>
-            <Sparkles size={12} color={COLORS.goldLight} fill={COLORS.goldLight} />
-            <Text style={styles.tagText}>100% PURE VEDIC & SACRED INGREDIENTS</Text>
-          </View>
+        {/* 1. Royal Temple Arch & Gold Halo Hero Showcase */}
+        <HomeHeroShowcase
+          onExplorePress={() =>
+            navigation.navigate("ShopTab", {
+              categorySlug: "all",
+              filterNonce: Date.now(),
+            })
+          }
+          onWhatsAppPress={handleWhatsAppSupport}
+        />
 
-          <Text style={styles.heroHeading}>
-            Sacred Pooja Samagri &{"\n"}
-            <Text style={styles.heroHeadingGold}>Divine Living Essentials</Text>
-          </Text>
-
-          <Text style={styles.heroSubtext}>
-            Pure Bhimseni camphor, cow ghee diyas, herbal dhoop, hawan essentials & divine living from Kushinagar.
-          </Text>
-
-          <View style={styles.heroButtonsRow}>
-            <TouchableOpacity
-              style={styles.heroPrimaryBtn}
-              onPress={() => navigation.navigate("ShopTab")}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.heroPrimaryBtnText}>Explore Shop</Text>
-              <ArrowRight size={14} color="#FFFFFF" strokeWidth={3} />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.heroSecondaryBtn}
-              onPress={handleWhatsAppSupport}
-              activeOpacity={0.8}
-            >
-              <MessageCircle size={15} color={COLORS.whatsapp} />
-              <Text style={styles.heroSecondaryBtnText}>WhatsApp</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* 2. Trust Badges Row */}
+        {/* 2. Trust Badges Row (Matches Website Reassurance) */}
         <View style={styles.trustRow}>
           <View style={styles.trustItem}>
             <Truck size={14} color={COLORS.gold} />
-            <Text style={styles.trustText}>Free Delivery ₹499+</Text>
+            <Text style={styles.trustText}>
+              Free Delivery ₹{APP_CONFIG.FREE_SHIPPING_THRESHOLD}+
+            </Text>
           </View>
           <View style={styles.trustDivider} />
           <View style={styles.trustItem}>
             <Flame size={14} color={COLORS.gold} />
-            <Text style={styles.trustText}>Clean Smokeless Burn</Text>
+            <Text style={styles.trustText}>100% Pure Vedic</Text>
           </View>
           <View style={styles.trustDivider} />
           <View style={styles.trustItem}>
             <ShieldCheck size={14} color={COLORS.gold} />
-            <Text style={styles.trustText}>Cash on Delivery</Text>
+            <Text style={styles.trustText}>Online & COD</Text>
           </View>
         </View>
 
-        {/* 3. Browse Categories Carousel */}
+        {/* 3. Shop by Real Category Carousel (Matches Website CategoryPills) */}
         <View style={styles.sectionHeader}>
           <View>
             <Text style={styles.sectionTag}>CURATED COLLECTIONS</Text>
-            <Text style={styles.sectionTitle}>Shop by Category</Text>
+            <Text style={styles.sectionTitle}>Shop by Sacred Category</Text>
           </View>
           <TouchableOpacity
-            onPress={() => navigation.navigate("ShopTab")}
+            onPress={() =>
+              navigation.navigate("ShopTab", {
+                categorySlug: "all",
+                filterNonce: Date.now(),
+              })
+            }
             style={styles.viewAllRow}
           >
-            <Text style={styles.viewAllText}>View All</Text>
-            <ChevronRight size={14} color={COLORS.goldLight} />
+            <Text style={styles.viewAllText}>Explore All</Text>
+            <ChevronRight size={14} color={COLORS.goldDark} />
           </TouchableOpacity>
         </View>
 
@@ -138,54 +153,78 @@ export const HomeScreen: React.FC = () => {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.categoryScroll}
         >
-          {CATEGORIES.map((cat) => (
+          {categories.map((cat) => (
             <TouchableOpacity
               key={cat.id}
               style={styles.categoryCard}
-              activeOpacity={0.8}
-              onPress={() => navigation.navigate("ShopTab", { categorySlug: cat.slug })}
+              activeOpacity={0.82}
+              onPress={() =>
+                navigation.navigate("ShopTab", {
+                  categorySlug: cat.slug,
+                  filterNonce: Date.now(),
+                })
+              }
             >
-              <Image
-                source={{ uri: cat.image }}
-                style={styles.categoryImage}
-                resizeMode="cover"
-              />
-              <View style={styles.categoryOverlay}>
+              <View style={styles.categoryImageBox}>
+                {cat.image ? (
+                  <Image
+                    source={{ uri: cat.image }}
+                    style={styles.categoryImage}
+                    resizeMode="contain"
+                  />
+                ) : (
+                  <Sparkles size={28} color={COLORS.gold} />
+                )}
+              </View>
+              <View style={styles.categoryFooter}>
                 <Text style={styles.categoryName} numberOfLines={2}>
                   {cat.name}
                 </Text>
+                <Text style={styles.categoryAction}>Shop Collection →</Text>
               </View>
             </TouchableOpacity>
           ))}
         </ScrollView>
 
-        {/* 4. Sacred Bestsellers Grid */}
+        {/* 4. Featured Sacred Collections Grid (Matches Website HomePage) */}
         <View style={styles.sectionHeader}>
           <View>
-            <Text style={styles.sectionTag}>HANDPICKED FAVORITES</Text>
-            <Text style={styles.sectionTitle}>Bestselling Fragrances</Text>
+            <Text style={styles.sectionTag}>VEDIC PURITY & CONSECRATION</Text>
+            <Text style={styles.sectionTitle}>Featured Sacred Offerings</Text>
           </View>
           <TouchableOpacity
-            onPress={() => navigation.navigate("ShopTab")}
+            onPress={() =>
+              navigation.navigate("ShopTab", {
+                categorySlug: "all",
+                filterNonce: Date.now(),
+              })
+            }
             style={styles.viewAllRow}
           >
-            <Text style={styles.viewAllText}>All Essentials</Text>
-            <ChevronRight size={14} color={COLORS.goldLight} />
+            <Text style={styles.viewAllText}>View Catalog</Text>
+            <ChevronRight size={14} color={COLORS.goldDark} />
           </TouchableOpacity>
         </View>
 
-        <View style={styles.productsGrid}>
-          {bestsellers.map((prod) => (
-            <ProductCard key={prod.id} product={prod as any} />
-          ))}
-        </View>
+        {loading ? (
+          <View style={styles.loadingBox}>
+            <ActivityIndicator size="large" color={COLORS.gold} />
+            <Text style={styles.loadingText}>Loading sacred catalog...</Text>
+          </View>
+        ) : (
+          <View style={styles.productsGrid}>
+            {featuredProducts.map((prod) => (
+              <ProductCard key={prod.id} product={prod as any} />
+            ))}
+          </View>
+        )}
 
-        {/* 5. Wholesale & Dealer Partner Card */}
+        {/* 5. Wholesale & Dealer Partner Card (Matches Website Wholesale Banner) */}
         <View style={styles.dealerBanner}>
           <Text style={styles.dealerTag}>WHOLESALE & DISTRIBUTOR NETWORK</Text>
           <Text style={styles.dealerTitle}>Become a Vedika Divine Partner</Text>
           <Text style={styles.dealerSub}>
-            Direct manufacturing unit rates on master cartons (24 pcs) with regional territory protection & up to 15% dealer commission.
+            Direct factory pricing on master cartons (24/48 units) for Pooja Bhandars, Ashrams & Regional Distributors across India.
           </Text>
           <TouchableOpacity
             style={styles.dealerBtn}
@@ -208,89 +247,6 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingBottom: SPACING.huge,
-  },
-  heroBanner: {
-    margin: SPACING.md,
-    padding: SPACING.lg,
-    borderRadius: RADIUS.xl,
-    backgroundColor: COLORS.card,
-    borderWidth: 1,
-    borderColor: COLORS.borderGold,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  tagBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: "#FEF3C7",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: RADIUS.full,
-    alignSelf: "flex-start",
-    borderWidth: 1,
-    borderColor: "#FDE68A",
-    marginBottom: SPACING.sm,
-  },
-  tagText: {
-    fontSize: 9,
-    fontWeight: "800",
-    color: COLORS.goldDark,
-    letterSpacing: 0.5,
-  },
-  heroHeading: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: COLORS.textPrimary,
-    lineHeight: 26,
-  },
-  heroHeadingGold: {
-    color: COLORS.goldDark,
-  },
-  heroSubtext: {
-    fontSize: 11,
-    color: COLORS.textSecondary,
-    lineHeight: 16,
-    marginTop: SPACING.xs,
-    marginBottom: SPACING.md,
-  },
-  heroButtonsRow: {
-    flexDirection: "row",
-    gap: SPACING.sm,
-  },
-  heroPrimaryBtn: {
-    flex: 1,
-    backgroundColor: "#1C1917",
-    paddingVertical: SPACING.sm + 2,
-    borderRadius: RADIUS.lg,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-  },
-  heroPrimaryBtnText: {
-    color: "#FFFFFF",
-    fontWeight: "800",
-    fontSize: 12,
-  },
-  heroSecondaryBtn: {
-    paddingHorizontal: SPACING.md,
-    backgroundColor: "#FFFFFF",
-    borderRadius: RADIUS.lg,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  heroSecondaryBtnText: {
-    color: COLORS.textPrimary,
-    fontWeight: "700",
-    fontSize: 12,
   },
   trustRow: {
     flexDirection: "row",
@@ -358,43 +314,61 @@ const styles = StyleSheet.create({
   categoryScroll: {
     paddingHorizontal: SPACING.md,
     gap: SPACING.sm,
-    paddingBottom: SPACING.sm,
+    paddingBottom: SPACING.md,
   },
   categoryCard: {
-    width: 110,
-    height: 130,
+    width: 132,
     borderRadius: RADIUS.lg,
     overflow: "hidden",
     backgroundColor: COLORS.card,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    position: "relative",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
+    borderColor: COLORS.borderGold,
+    shadowColor: "#D97706",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
     elevation: 2,
+  },
+  categoryImageBox: {
+    width: "100%",
+    height: 98,
+    backgroundColor: COLORS.cardSecondary,
+    padding: 8,
+    alignItems: "center",
+    justifyContent: "center",
   },
   categoryImage: {
     width: "100%",
     height: "100%",
   },
-  categoryOverlay: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: "rgba(255, 255, 255, 0.94)",
+  categoryFooter: {
+    padding: 8,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
-    padding: 6,
+    backgroundColor: "#FFFFFF",
+    justifyContent: "space-between",
+    minHeight: 54,
   },
   categoryName: {
     color: COLORS.textPrimary,
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "700",
-    textAlign: "center",
-    lineHeight: 13,
+    lineHeight: 14,
+  },
+  categoryAction: {
+    color: COLORS.goldDark,
+    fontSize: 9,
+    fontWeight: "800",
+    marginTop: 4,
+  },
+  loadingBox: {
+    paddingVertical: SPACING.huge,
+    alignItems: "center",
+    gap: 8,
+  },
+  loadingText: {
+    fontSize: 12,
+    color: COLORS.textMuted,
   },
   productsGrid: {
     flexDirection: "row",

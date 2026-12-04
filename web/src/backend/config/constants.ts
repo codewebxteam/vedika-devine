@@ -21,7 +21,7 @@ export const CATEGORIES = [
   },
   {
     id: "dhoop-agarbatti",
-    name: "Dhoop & Agarbatti (धूपबत्ती एवं अगरbatti)",
+    name: "Dhoop & Agarbatti (धूपबत्ती एवं अगरबत्ती)",
     slug: "dhoop-agarbatti",
     description: "Charcoal-free dry dhoop cones, bamboo-less herbal sticks, sambrani cups & pure attar",
     icon: "Flame",

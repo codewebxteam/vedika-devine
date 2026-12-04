@@ -79,6 +79,13 @@ export const ProductDetailScreen: React.FC = () => {
 
   const handleAddToCart = () => {
     if (!product) return;
+    if (
+      product.isAvailable === false ||
+      (product.stock !== undefined && product.stock <= 0)
+    ) {
+      Alert.alert("Out of Stock", "This item is currently out of stock.");
+      return;
+    }
     const added = addToCart(product, quantity);
     if (!added) return;
     Alert.alert("Added to Bag", `${quantity}x ${product.name} has been added to your shopping bag.`);
@@ -86,6 +93,13 @@ export const ProductDetailScreen: React.FC = () => {
 
   const handleBuyNow = () => {
     if (!product) return;
+    if (
+      product.isAvailable === false ||
+      (product.stock !== undefined && product.stock <= 0)
+    ) {
+      Alert.alert("Out of Stock", "This item is currently out of stock.");
+      return;
+    }
     if (!user) {
       navigation.navigate("Login", { redirectTo: "Checkout", reason: "checkout" });
       return;
@@ -117,12 +131,20 @@ export const ProductDetailScreen: React.FC = () => {
   }
 
   const isWishlisted = isInWishlist(product.id);
+  const isOutOfStock =
+    product.isAvailable === false ||
+    (product.stock !== undefined && product.stock <= 0);
   const discountText =
     product.originalPrice && product.originalPrice > product.price
       ? `${Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)}% OFF`
       : null;
 
-  const images = product.images && product.images.length > 0 ? product.images : [];
+  const images =
+    product.images && product.images.length > 0
+      ? product.images
+      : product.thumbnail
+      ? [product.thumbnail]
+      : [];
 
   return (
     <View style={styles.container}>
@@ -199,8 +221,8 @@ export const ProductDetailScreen: React.FC = () => {
               ({product.reviewCount || 48} verified reviews)
             </Text>
             <View style={styles.dotSeparator} />
-            <Text style={styles.stockStatus}>
-              {product.stock > 0 ? "In Stock (Ready to Dispatch)" : "Made to Order"}
+            <Text style={[styles.stockStatus, isOutOfStock && { color: "#B91C1C" }]}>
+              {isOutOfStock ? "Currently Out of Stock" : "In Stock (Ready to Dispatch)"}
             </Text>
           </View>
 
@@ -224,13 +246,15 @@ export const ProductDetailScreen: React.FC = () => {
         <View style={styles.trustBar}>
           <View style={styles.trustItem}>
             <Flame size={18} color={colors.gold.primary} />
-            <Text style={styles.trustTitle}>Pure Soy</Text>
-            <Text style={styles.trustSub}>100% Organic</Text>
+            <Text style={styles.trustTitle}>{product.packagingUnit || "Sacred Pure"}</Text>
+            <Text style={styles.trustSub}>Temple & Home Grade</Text>
           </View>
           <View style={styles.trustItem}>
             <Clock size={18} color={colors.gold.primary} />
-            <Text style={styles.trustTitle}>{product.burnTime || "50+ Hours"}</Text>
-            <Text style={styles.trustSub}>Clean Burn</Text>
+            <Text style={styles.trustTitle}>
+              {product.unitWeight || product.weight || product.packagingUnit || "Hygienic Pack"}
+            </Text>
+            <Text style={styles.trustSub}>Sealed Fresh</Text>
           </View>
           <View style={styles.trustItem}>
             <Truck size={18} color={colors.gold.primary} />
@@ -285,20 +309,24 @@ export const ProductDetailScreen: React.FC = () => {
           <Text style={styles.sectionTitle}>Product Specifications</Text>
           <View style={styles.specGrid}>
             <View style={styles.specItem}>
-              <Text style={styles.specLabel}>Wax Material</Text>
-              <Text style={styles.specValue}>{product.waxType || "100% Natural Soy Wax"}</Text>
-            </View>
-            <View style={styles.specItem}>
-              <Text style={styles.specLabel}>Wick Material</Text>
-              <Text style={styles.specValue}>{product.wickType || "Pure Cotton Lead-Free"}</Text>
+              <Text style={styles.specLabel}>Packaging Unit</Text>
+              <Text style={styles.specValue}>{product.packagingUnit || "Retail Pack"}</Text>
             </View>
             <View style={styles.specItem}>
               <Text style={styles.specLabel}>Net Weight</Text>
-              <Text style={styles.specValue}>{product.weight || "220g"}</Text>
+              <Text style={styles.specValue}>{product.unitWeight || product.weight || "Standard Pack"}</Text>
             </View>
             <View style={styles.specItem}>
-              <Text style={styles.specLabel}>Vessel Type</Text>
-              <Text style={styles.specValue}>{product.material || "Hand-Cast Ceramic Glass"}</Text>
+              <Text style={styles.specLabel}>Origin</Text>
+              <Text style={styles.specValue}>{product.origin || "Varanasi / Kanpur, India"}</Text>
+            </View>
+            <View style={styles.specItem}>
+              <Text style={styles.specLabel}>
+                {product.cartonCapacity ? "Master Carton" : "Purity & Grade"}
+              </Text>
+              <Text style={styles.specValue}>
+                {product.cartonCapacity || product.material || "100% Authentic Vedic Quality"}
+              </Text>
             </View>
           </View>
         </View>
@@ -326,19 +354,34 @@ export const ProductDetailScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
 
-        {/* Dual Actions: Add to Bag & Buy Now (COD) */}
+        {/* Dual Actions: Add to Bag & Buy Now */}
         <View style={styles.actionButtonsRow}>
-          <TouchableOpacity style={styles.addToCartBtn} onPress={handleAddToCart}>
-            <ShoppingBag size={18} color={colors.gold.primary} />
-            <Text style={styles.addToCartText}>Add to Bag</Text>
-          </TouchableOpacity>
+          {isOutOfStock ? (
+            <View
+              style={[
+                styles.addToCartBtn,
+                { flex: 1, opacity: 0.65, backgroundColor: colors.background.surface, borderColor: colors.border.light },
+              ]}
+            >
+              <Text style={[styles.addToCartText, { color: colors.text.secondary }]}>
+                Currently Out of Stock
+              </Text>
+            </View>
+          ) : (
+            <>
+              <TouchableOpacity style={styles.addToCartBtn} onPress={handleAddToCart}>
+                <ShoppingBag size={18} color={colors.gold.primary} />
+                <Text style={styles.addToCartText}>Add to Bag</Text>
+              </TouchableOpacity>
 
-          <View style={styles.buyNowWrapper}>
-            <GoldButton
-              title="Buy Now"
-              onPress={handleBuyNow}
-            />
-          </View>
+              <View style={styles.buyNowWrapper}>
+                <GoldButton
+                  title="Buy Now"
+                  onPress={handleBuyNow}
+                />
+              </View>
+            </>
+          )}
         </View>
       </View>
     </View>

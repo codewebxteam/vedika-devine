@@ -23,6 +23,7 @@ import {
   ShieldCheck,
   Crown,
   Sparkles,
+  Phone,
 } from "lucide-react-native";
 import { useAuth } from "../context/AuthContext";
 import { colors, typography, spacing, borderRadius } from "../theme/colors";
@@ -58,11 +59,7 @@ export const ProfileScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      <LuxuryHeader
-        title="Royal Sanctuary"
-        subtitle={user ? "Account & Field Settings" : "Guest Sanctuary"}
-        showBack={false}
-      />
+      <LuxuryHeader title="Profile" showBack={false} />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         {/* User Card */}
@@ -216,6 +213,17 @@ export const ProfileScreen: React.FC = () => {
             <ChevronRight size={18} color={colors.text.muted} />
           </TouchableOpacity>
 
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => navigation.navigate("Contact")}
+          >
+            <View style={styles.menuLeft}>
+              <Phone size={18} color={colors.gold.primary} />
+              <Text style={styles.menuLabel}>Contact & Support</Text>
+            </View>
+            <ChevronRight size={18} color={colors.text.muted} />
+          </TouchableOpacity>
+
           <TouchableOpacity style={styles.menuItem} onPress={handleWhatsApp}>
             <View style={styles.menuLeft}>
               <MessageCircle size={18} color="#25D366" />
@@ -231,7 +239,7 @@ export const ProfileScreen: React.FC = () => {
           <Text style={styles.brandSubtitle}>
             A Sacred Vedic Craftsmanship Initiative by RMPG Industries
           </Text>
-          <Text style={styles.brandVersion}>App Version 1.0.0 (Expo SDK 52)</Text>
+          <Text style={styles.brandVersion}>App Version 1.0.0 (Expo SDK 58)</Text>
         </View>
 
         {/* Logout Button */}

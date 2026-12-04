@@ -21,7 +21,6 @@ import {
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
 import {
-  createOrder,
   formatCurrency,
   APP_CONFIG,
   PAYMENT_METHODS,
@@ -201,55 +200,50 @@ export default function CheckoutPage() {
     setIsSubmitting(true);
 
     try {
-      const orderItems = items.map((i) => ({
+      const idToken = await user.getIdToken();
+      const requestItems = items.map((i) => ({
         productId: i.productId,
-        name: i.product.name,
-        price: i.price,
         quantity: i.quantity,
-        image: i.product.thumbnail || i.product.images[0],
       }));
+      const shippingAddressPayload = {
+        fullName: fullName.trim(),
+        phone: cleanPhone,
+        street: street.trim(),
+        city: city.trim(),
+        state: stateName,
+        pincode: cleanPincode,
+      };
+      const resolvedEmail =
+        user.email || email.trim() || `${cleanPhone}@vedikadivine.com`;
 
-      const fullStreet = deliveryNote.trim()
-        ? `${street.trim()} (Note: ${deliveryNote.trim()})`
-        : street.trim();
-
-      const buildOrderPayload = (extra?: {
-        paymentStatus: "Pending" | "Paid";
-        razorpayOrderId?: string;
-        razorpayPaymentId?: string;
-        razorpaySignature?: string;
-      }) => ({
-        userId: user.uid,
-        userEmail: user.email || email.trim() || `${cleanPhone}@vedikadivine.com`,
-        items: orderItems,
-        subtotal,
-        shippingFee,
-        discount: 0,
-        total: totalAmount,
-        shippingAddress: {
-          fullName: fullName.trim(),
-          phone: cleanPhone,
-          street: fullStreet,
-          city: city.trim(),
-          state: stateName,
-          pincode: cleanPincode,
-        },
-        paymentMethod,
-        paymentStatus: extra?.paymentStatus || "Pending",
-        ...(extra?.razorpayOrderId ? { razorpayOrderId: extra.razorpayOrderId } : {}),
-        ...(extra?.razorpayPaymentId ? { razorpayPaymentId: extra.razorpayPaymentId } : {}),
-        ...(extra?.razorpaySignature ? { razorpaySignature: extra.razorpaySignature } : {}),
-      });
-
+      // 1. Server-verified Cash on Delivery (COD) flow (server computes prices from Firestore)
       if (paymentMethod === PAYMENT_METHODS.COD) {
-        const newOrder = await createOrder(buildOrderPayload({ paymentStatus: "Pending" }));
+        const codRes = await fetch("/api/orders/create-cod", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({
+            items: requestItems,
+            shippingAddress: shippingAddressPayload,
+            deliveryNote: deliveryNote.trim(),
+            userEmail: resolvedEmail,
+          }),
+        });
+        const codData = await codRes.json();
+        if (!codRes.ok || !codData?.order?.id) {
+          throw new Error(codData?.error || "Failed to place COD order.");
+        }
+
         clearCart();
-        router.push(`/order-success/${newOrder.id}`);
+        router.push(`/order-success/${codData.order.id}`);
         return;
       }
 
-      // Online Payment via Razorpay Standard Checkout SDK
-      // Order is ONLY placed in database AFTER Razorpay payment & signature verification succeed.
+      // 2. Online Payment via Razorpay Standard Checkout SDK
+      // Server computes authoritative amount from Firestore catalog & creates Razorpay Order.
+      // Order is ONLY created server-side AFTER signature + live payment verification succeed.
       const sdkLoaded = await loadRazorpayScript();
       if (!sdkLoaded || !(window as any).Razorpay) {
         throw new Error("Unable to load Razorpay Checkout SDK. Please check your internet connection.");
@@ -257,15 +251,15 @@ export default function CheckoutPage() {
 
       const rzpRes = await fetch("/api/razorpay/create-order", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
         body: JSON.stringify({
-          amount: totalAmount,
-          receipt: `vd_${cleanPhone}_${Date.now()}`.slice(0, 40),
-          notes: {
-            customerName: fullName.trim(),
-            phone: cleanPhone,
-            city: city.trim(),
-          },
+          items: requestItems,
+          shippingAddress: shippingAddressPayload,
+          deliveryNote: deliveryNote.trim(),
+          userEmail: resolvedEmail,
         }),
       });
 
@@ -284,7 +278,7 @@ export default function CheckoutPage() {
         order_id: rzpOrderData.orderId,
         prefill: {
           name: fullName.trim(),
-          email: email.trim() || undefined,
+          email: email.trim() || user.email || undefined,
           contact: `+91${cleanPhone}`,
         },
         notes: {
@@ -306,28 +300,25 @@ export default function CheckoutPage() {
           razorpay_signature: string;
         }) => {
           try {
+            const freshToken = await user.getIdToken();
             const verifyRes = await fetch("/api/razorpay/verify", {
               method: "POST",
-              headers: { "Content-Type": "application/json" },
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${freshToken}`,
+              },
               body: JSON.stringify(response),
             });
             const verifyData = await verifyRes.json();
 
-            if (!verifyRes.ok || !verifyData?.verified) {
-              throw new Error(verifyData?.error || "Razorpay payment signature verification failed.");
+            if (!verifyRes.ok || !verifyData?.verified || !verifyData?.order?.id) {
+              throw new Error(
+                verifyData?.error || "Razorpay payment signature verification failed."
+              );
             }
 
-            const newOrder = await createOrder(
-              buildOrderPayload({
-                paymentStatus: "Paid",
-                razorpayOrderId: response.razorpay_order_id,
-                razorpayPaymentId: response.razorpay_payment_id,
-                razorpaySignature: response.razorpay_signature,
-              })
-            );
-
             clearCart();
-            router.push(`/order-success/${newOrder.id}`);
+            router.push(`/order-success/${verifyData.order.id}`);
           } catch (verifyErr: any) {
             console.error("Payment verification / order creation error:", verifyErr);
             setErrorMessage(

@@ -10,7 +10,7 @@ import {
   updateDoc,
   deleteDoc,
 } from "firebase/firestore";
-import { db } from "../config/firebase";
+import { db, auth } from "../config/firebase";
 import { COLLECTIONS, ORDER_STATUS } from "../config/constants";
 import { Order, OrderStatus } from "../types/order";
 import { SavedShop } from "../types/user";
@@ -155,11 +155,57 @@ export const trackOrderByOrderNumber = async (
   orderNumber: string,
   contact?: string
 ): Promise<Order | null> => {
+  const qClean = orderNumber.trim();
+  if (!qClean) return null;
+
+  // Prefer secure server tracking API so Firestore customer PII remains locked
+  try {
+    const isWebBrowser =
+      typeof window !== "undefined" &&
+      typeof window.location?.origin === "string" &&
+      window.location.origin.startsWith("http") &&
+      !(typeof navigator !== "undefined" && navigator.product === "ReactNative");
+
+    const trackEndpoint = isWebBrowser
+      ? "/api/orders/track"
+      : `${process.env.EXPO_PUBLIC_API_URL || "https://www.vedikadivine.com"}/api/orders/track`;
+
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+
+    if (auth.currentUser) {
+      try {
+        const token = await auth.currentUser.getIdToken();
+        if (token) headers.Authorization = `Bearer ${token}`;
+      } catch {
+        // Optional auth header
+      }
+    }
+
+    const res = await fetch(trackEndpoint, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        orderNumber: qClean,
+        contact: contact?.trim() || "",
+      }),
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.order) return data.order as Order;
+      if (data?.found === false) return null;
+    }
+  } catch (apiErr) {
+    console.warn("Track API unavailable, falling back to authorized Firestore lookup:", apiErr);
+  }
+
+  // Authorized owner fallback via Firestore
   try {
     const ordersRef = collection(db, COLLECTIONS.ORDERS);
-    const cleanNumber = orderNumber.trim().toUpperCase();
+    const cleanNumber = qClean.toUpperCase();
 
-    // Try finding by orderNumber
     const q = query(ordersRef, where("orderNumber", "==", cleanNumber));
     const snap = await getDocs(q);
 
@@ -167,20 +213,18 @@ export const trackOrderByOrderNumber = async (
       const docSnap = snap.docs[0];
       const data = { id: docSnap.id, ...docSnap.data() } as Order;
 
-      // If contact provided, verify it matches email or phone
       if (contact && contact.trim()) {
         const c = contact.trim().toLowerCase();
         const matchesEmail = data.userEmail?.toLowerCase() === c;
         const matchesPhone = data.shippingAddress?.phone?.includes(c);
         if (!matchesEmail && !matchesPhone) {
-          return null; // verification failed
+          return null;
         }
       }
       return data;
     }
 
-    // Try finding by doc ID as fallback
-    const docRef = doc(db, COLLECTIONS.ORDERS, orderNumber.trim());
+    const docRef = doc(db, COLLECTIONS.ORDERS, qClean);
     const singleSnap = await getDoc(docRef);
     if (singleSnap.exists()) {
       const data = { id: singleSnap.id, ...singleSnap.data() } as Order;

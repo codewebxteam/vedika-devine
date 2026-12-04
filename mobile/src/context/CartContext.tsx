@@ -1,5 +1,11 @@
 import React, { createContext, useContext, useEffect, useState, useMemo } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import {
+  APP_CONFIG,
+  CartItem as BackendCartItem,
+  getUserCart,
+  saveUserCart,
+} from "@vedika/backend";
 import { useAuth } from "./AuthContext";
 import { navigationRef } from "../navigation/navigationRef";
 
@@ -14,6 +20,7 @@ export interface CartProduct {
   category?: string;
   categorySlug?: string;
   stock?: number;
+  isAvailable?: boolean;
   [key: string]: any;
 }
 
@@ -40,13 +47,14 @@ interface CartContextType {
 
 const CartContext = createContext<CartContextType>({} as CartContextType);
 const CART_STORAGE_KEY = "@vedika_cart_items";
-const FREE_SHIPPING_THRESHOLD = 499;
-const STANDARD_SHIPPING_FEE = 49;
+const FREE_SHIPPING_THRESHOLD = APP_CONFIG.FREE_SHIPPING_THRESHOLD;
+const STANDARD_SHIPPING_FEE = APP_CONFIG.SHIPPING_FEE;
 
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [items, setItems] = useState<CartItem[]>([]);
   const [discount, setDiscount] = useState(0);
+  const [isLoaded, setIsLoaded] = useState(false);
 
   // Load cart from AsyncStorage on startup
   useEffect(() => {
@@ -58,15 +66,68 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       } catch (e) {
         console.warn("Error loading cart:", e);
+      } finally {
+        setIsLoaded(true);
       }
     })();
   }, []);
 
-  // Save cart to AsyncStorage whenever it changes
+  // Sync with Firestore for authenticated user (identical to Website CartContext)
+  useEffect(() => {
+    if (!isLoaded || authLoading) return;
+
+    if (!user) {
+      setItems([]);
+      setDiscount(0);
+      AsyncStorage.removeItem(CART_STORAGE_KEY).catch(() => {});
+      return;
+    }
+
+    getUserCart(user.uid)
+      .then((remoteItems) => {
+        if (remoteItems && remoteItems.length > 0) {
+          setItems((prev) => {
+            const mergedMap = new Map<string, CartItem>();
+            remoteItems.forEach((ri) => {
+              const pid = ri.productId || ri.product?.id;
+              if (pid && ri.product) {
+                mergedMap.set(pid, {
+                  product: ri.product as unknown as CartProduct,
+                  quantity: ri.quantity,
+                });
+              }
+            });
+            prev.forEach((li) => {
+              const pid = li.product?.id;
+              if (pid && !mergedMap.has(pid)) {
+                mergedMap.set(pid, li);
+              }
+            });
+            const merged = Array.from(mergedMap.values());
+            AsyncStorage.setItem(CART_STORAGE_KEY, JSON.stringify(merged)).catch(() => {});
+            return merged;
+          });
+        }
+      })
+      .catch((e) => console.warn("Remote cart sync failed:", e));
+  }, [user, isLoaded, authLoading]);
+
+  // Save cart to AsyncStorage & Firestore whenever it changes
   const saveCart = async (newItems: CartItem[]) => {
     setItems(newItems);
     try {
       await AsyncStorage.setItem(CART_STORAGE_KEY, JSON.stringify(newItems));
+      if (user) {
+        const backendItems: BackendCartItem[] = newItems.map((i) => ({
+          id: `${i.product.id}-${Date.now()}`,
+          productId: i.product.id,
+          product: i.product as any,
+          quantity: i.quantity,
+          price: Number(i.product.price || 0),
+          addedAt: Date.now(),
+        }));
+        await saveUserCart(user.uid, backendItems);
+      }
     } catch (e) {
       console.warn("Error saving cart:", e);
     }
@@ -83,8 +144,11 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const existingIndex = items.findIndex((i) => i.product.id === product.id);
     let updated: CartItem[];
     if (existingIndex > -1) {
-      updated = [...items];
-      updated[existingIndex].quantity += quantity;
+      updated = items.map((item, idx) =>
+        idx === existingIndex
+          ? { ...item, quantity: item.quantity + quantity }
+          : item
+      );
     } else {
       updated = [...items, { product, quantity }];
     }
@@ -124,7 +188,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [items]
   );
 
-  const shippingFee = subtotal >= FREE_SHIPPING_THRESHOLD || items.length === 0 ? 0 : STANDARD_SHIPPING_FEE;
+  const shippingFee =
+    subtotal >= FREE_SHIPPING_THRESHOLD || items.length === 0 ? 0 : STANDARD_SHIPPING_FEE;
 
   const freeShippingProgress = Math.min(
     100,

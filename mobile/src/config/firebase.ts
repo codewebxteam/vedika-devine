@@ -1,5 +1,7 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
+import { Auth, getAuth, initializeAuth } from "firebase/auth";
+import * as FirebaseAuthModule from "firebase/auth";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getFirestore } from "firebase/firestore";
 
 // Firebase configuration for Vedika Divine Mobile App
@@ -15,5 +17,21 @@ export const firebaseConfig = {
 
 // Initialize Firebase App safely
 export const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-export const auth = getAuth(app);
+
+let resolvedAuth: Auth;
+try {
+  const getRNPersistence = (FirebaseAuthModule as any).getReactNativePersistence;
+  if (typeof getRNPersistence === "function") {
+    resolvedAuth = initializeAuth(app, {
+      persistence: getRNPersistence(AsyncStorage),
+    });
+  } else {
+    resolvedAuth = getAuth(app);
+  }
+} catch {
+  // Already initialized on fast refresh / HMR
+  resolvedAuth = getAuth(app);
+}
+
+export const auth = resolvedAuth;
 export const db = getFirestore(app);

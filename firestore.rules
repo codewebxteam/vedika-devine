@@ -2,46 +2,151 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Products: Public read, allowed write for seeding and admin updates
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDocPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function userDocExists() {
+      return isSignedIn() && exists(userDocPath());
+    }
+
+    function isKnownAdminEmail() {
+      return isSignedIn()
+        && request.auth.token.email != null
+        && request.auth.token.email.lower() in [
+          "amitsrodz@gmail.com",
+          "vedikadivine@gmail.com",
+          "admin@vedikadivine.com"
+        ];
+    }
+
+    function isAdmin() {
+      return isKnownAdminEmail()
+        || (userDocExists() && get(userDocPath()).data.role == "admin");
+    }
+
+    function isApprovedDealer() {
+      return userDocExists() && get(userDocPath()).data.role == "dealer";
+    }
+
+    // 1. Products & Categories: Public catalog read, strictly Admin write
     match /products/{productId} {
       allow read: if true;
-      allow write: if true;
+      allow write: if isAdmin();
     }
 
-    // Categories: Public read
     match /categories/{categoryId} {
       allow read: if true;
-      allow write: if true;
+      allow write: if isAdmin();
     }
 
-    // Users: Storing user profiles and roles ('customer' / 'admin')
+    // 2. Users: Users can manage their own profile, but CANNOT escalate role to admin/dealer
     match /users/{userId} {
-      allow read, write: if true;
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+
+      allow create: if isAdmin() || (
+        isSignedIn()
+        && request.auth.uid == userId
+        && (
+          request.resource.data.role in ["customer", "dealer_pending"]
+          || (request.resource.data.role == "admin" && isKnownAdminEmail())
+        )
+      );
+
+      allow update: if isAdmin() || (
+        isSignedIn()
+        && request.auth.uid == userId
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(["role"])
+          || (request.resource.data.role == "admin" && isKnownAdminEmail())
+        )
+      );
+
+      allow delete: if isAdmin();
     }
 
-    // Orders: Anyone can create orders, track by order ID
+    // 3. Orders: Locked against direct customer payment/price tampering!
+    // Online (Paid) & customer COD orders are created strictly via Next.js Server (Admin SDK).
     match /orders/{orderId} {
-      allow create, read, update: if true;
+      allow read: if isSignedIn() && (
+        resource.data.userId == request.auth.uid
+        || resource.data.bookedByPartnerId == request.auth.uid
+        || isAdmin()
+      );
+
+      allow create: if isAdmin() || (
+        isSignedIn()
+        && isApprovedDealer()
+        && request.resource.data.orderType == "distributor_assisted"
+        && request.resource.data.bookedByPartnerId == request.auth.uid
+        && request.resource.data.paymentStatus == "Pending"
+        && request.resource.data.paymentMethod == "Cash on Delivery"
+      );
+
+      allow update: if isAdmin() || (
+        isSignedIn()
+        && resource.data.userId == request.auth.uid
+        && resource.data.status in ["Pending", "Confirmed"]
+        && request.resource.data.status == "Cancelled"
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "status",
+          "cancelledAt",
+          "cancelReason"
+        ])
+      );
+
+      allow delete: if isAdmin();
     }
 
-    // Carts & Wishlists: Storage for shopper carts
+    // 4. Server-Only Payment Sessions (created & updated strictly by Firebase Admin SDK)
+    match /payment_sessions/{sessionId} {
+      allow read, write: if false;
+    }
+
+    // 5. User Carts & Wishlists: Strictly Owner or Admin
     match /carts/{userId} {
-      allow read, write: if true;
+      allow read, write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
     }
 
     match /wishlists/{userId} {
-      allow read, write: if true;
+      allow read, write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
     }
 
-    // Reviews: Public read and write
+    // 6. Reviews: Public read, authenticated users can post under their own UID
     match /reviews/{reviewId} {
-      allow read, write: if true;
+      allow read: if true;
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isAdmin();
     }
 
-    // Inquiries: Wholesale & Dealer bulk inquiries
+    // 7. Wholesale Inquiries: Anyone can submit inquiry, only Admin can read/manage
     match /inquiries/{inquiryId} {
-      allow create, read: if true;
+      allow create: if request.resource.data.businessName is string
+        && request.resource.data.phone is string;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // 8. Dealer Retail Shops Directory
+    match /dealer_shops/{shopId} {
+      allow read: if isSignedIn() && (
+        resource.data.distributorId == request.auth.uid || isAdmin()
+      );
+      allow create: if isSignedIn()
+        && (isApprovedDealer() || isAdmin())
+        && request.resource.data.distributorId == request.auth.uid;
+      allow update: if isAdmin() || (
+        isSignedIn()
+        && resource.data.distributorId == request.auth.uid
+        && request.resource.data.distributorId == request.auth.uid
+      );
+      allow delete: if isAdmin() || (
+        isSignedIn() && resource.data.distributorId == request.auth.uid
+      );
     }
   }
 }

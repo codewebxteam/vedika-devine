@@ -47,11 +47,7 @@ export const CartScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      <LuxuryHeader
-        title="Shopping Bag"
-        subtitle={`${items.length} sacred items`}
-        showBack={false}
-      />
+      <LuxuryHeader title="Shopping Bag" showBack={false} />
 
       {items.length === 0 ? (
         <View style={styles.emptyContainer}>
@@ -106,21 +102,43 @@ export const CartScreen: React.FC = () => {
             contentContainerStyle={styles.listContainer}
             renderItem={({ item }) => (
               <View style={styles.itemCard}>
-                <Image
-                  source={{
-                    uri:
-                      item.product.images?.[0] ||
-                      "https://images.unsplash.com/photo-1603006905003-be475563bc59?auto=format&fit=crop&w=300&q=80",
-                  }}
-                  style={styles.itemImage}
-                  resizeMode="cover"
-                />
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() =>
+                    navigation.navigate("ProductDetail", {
+                      productId: item.product.id,
+                      productTitle: item.product.name,
+                    })
+                  }
+                >
+                  <Image
+                    source={{
+                      uri:
+                        item.product.thumbnail ||
+                        item.product.images?.[0] ||
+                        "https://images.unsplash.com/photo-1603006905003-be475563bc59?auto=format&fit=crop&w=300&q=80",
+                    }}
+                    style={styles.itemImage}
+                    resizeMode="cover"
+                  />
+                </TouchableOpacity>
 
                 <View style={styles.itemDetails}>
                   <View style={styles.itemTopRow}>
-                    <Text style={styles.itemTitle} numberOfLines={1}>
-                      {item.product.name}
-                    </Text>
+                    <TouchableOpacity
+                      style={{ flex: 1, marginRight: 8 }}
+                      activeOpacity={0.7}
+                      onPress={() =>
+                        navigation.navigate("ProductDetail", {
+                          productId: item.product.id,
+                          productTitle: item.product.name,
+                        })
+                      }
+                    >
+                      <Text style={styles.itemTitle} numberOfLines={1}>
+                        {item.product.name}
+                      </Text>
+                    </TouchableOpacity>
                     <TouchableOpacity
                       onPress={() => removeFromCart(item.product.id)}
                       hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}

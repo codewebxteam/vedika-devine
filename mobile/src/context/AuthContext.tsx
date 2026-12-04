@@ -7,8 +7,9 @@ import {
   signOut,
   updateProfile,
 } from "firebase/auth";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, getDoc } from "firebase/firestore";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { ensureUserDocumentInFirestore } from "@vedika/backend";
 import { auth, db } from "../config/firebase";
 
 export interface UserProfile {
@@ -27,12 +28,16 @@ export interface UserProfile {
     status: "pending" | "approved" | "rejected";
   };
   addresses?: Array<{
+    id?: string;
+    label?: string;
     fullName: string;
     phone: string;
     street: string;
+    apartment?: string;
     city: string;
     state: string;
     pincode: string;
+    isDefault?: boolean;
   }>;
 }
 
@@ -57,13 +62,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchProfile = async (uid: string): Promise<UserProfile | null> => {
+  const fetchProfile = async (
+    uid: string,
+    firebaseUser?: User
+  ): Promise<UserProfile | null> => {
     try {
       const snap = await getDoc(doc(db, "users", uid));
       if (snap.exists()) {
         const data = snap.data() as UserProfile;
         await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(data));
         return data;
+      }
+      if (firebaseUser) {
+        const ensured = (await ensureUserDocumentInFirestore(
+          firebaseUser
+        )) as UserProfile;
+        await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(ensured));
+        return ensured;
       }
     } catch (e) {
       console.warn("Could not fetch remote profile:", e);
@@ -78,7 +93,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const unsub = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
       if (currentUser) {
-        const p = await fetchProfile(currentUser.uid);
+        const p = await fetchProfile(currentUser.uid, currentUser);
         setProfile(p);
       } else {
         setProfile(null);
@@ -92,7 +107,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const login = async (email: string, pass: string) => {
     const cred = await signInWithEmailAndPassword(auth, email.trim(), pass);
-    const p = await fetchProfile(cred.user.uid);
+    const p = await fetchProfile(cred.user.uid, cred.user);
     setProfile(p);
   };
 
@@ -100,15 +115,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const cred = await createUserWithEmailAndPassword(auth, email.trim(), pass);
     await updateProfile(cred.user, { displayName: name.trim() });
 
-    const newProfile: UserProfile = {
-      uid: cred.user.uid,
-      email: cred.user.email,
-      displayName: name.trim(),
-      phoneNumber: phone.trim(),
-      role: "customer",
-    };
+    const newProfile = (await ensureUserDocumentInFirestore(
+      cred.user,
+      name.trim(),
+      phone.trim()
+    )) as UserProfile;
 
-    await setDoc(doc(db, "users", cred.user.uid), newProfile);
     setProfile(newProfile);
     await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(newProfile));
   };
@@ -122,7 +134,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const refreshProfile = async () => {
     if (user) {
-      const p = await fetchProfile(user.uid);
+      const p = await fetchProfile(user.uid, user);
       setProfile(p);
     }
   };

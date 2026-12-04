@@ -77,6 +77,7 @@ export const WishlistScreen: React.FC = () => {
                 <Image
                   source={{
                     uri:
+                      item.thumbnail ||
                       item.images?.[0] ||
                       "https://images.unsplash.com/photo-1603006905003-be475563bc59?auto=format&fit=crop&w=300&q=80",
                   }}

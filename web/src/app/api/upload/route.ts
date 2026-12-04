@@ -24,8 +24,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const privateKey =
-      process.env.IMAGEKIT_PRIVATE_KEY || "private_SqQxC/gdV2F/DalHj7a+O4ortr4=";
+    const privateKey = process.env.IMAGEKIT_PRIVATE_KEY;
+    if (!privateKey) {
+      return NextResponse.json(
+        { error: "ImageKit private key is not configured on server." },
+        { status: 500 }
+      );
+    }
     const auth = Buffer.from(`${privateKey}:`).toString("base64");
 
     const ikFormData = new FormData();

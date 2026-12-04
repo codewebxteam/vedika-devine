@@ -20,6 +20,7 @@ import {
   Store,
   CheckCircle2,
 } from "lucide-react-native";
+import { APP_CONFIG } from "@vedika/backend";
 import { useAuth } from "../context/AuthContext";
 import { colors, typography, spacing, borderRadius } from "../theme/colors";
 import { LuxuryHeader } from "../components/LuxuryHeader";
@@ -39,7 +40,7 @@ export const WholesaleScreen: React.FC = () => {
       `🏭 *Inquiry:* Requesting wholesale factory pricing, MOQ catalog, and delivery schedule to my city.\n\n` +
       `Sent via Vedika Divine Official App`
     );
-    Linking.openURL(`https://wa.me/918874205655?text=${text}`);
+    Linking.openURL(`https://wa.me/91${APP_CONFIG.PHONE_RAW}?text=${text}`);
   };
 
   return (
@@ -80,8 +81,8 @@ export const WholesaleScreen: React.FC = () => {
           </View>
           <View style={styles.benefitItem}>
             <ShieldCheck size={20} color={colors.gold.primary} />
-            <Text style={styles.benefitTitle}>100% Pure Soy</Text>
-            <Text style={styles.benefitDesc}>Zero paraffin toxic chemicals</Text>
+            <Text style={styles.benefitTitle}>100% Pure Vedic</Text>
+            <Text style={styles.benefitDesc}>Temple-grade sacred ingredients</Text>
           </View>
         </View>
 
@@ -92,8 +93,8 @@ export const WholesaleScreen: React.FC = () => {
         <View style={styles.packCard}>
           <View style={styles.packTop}>
             <View>
-              <Text style={styles.packTitle}>Starter Boutique Carton (24 Units)</Text>
-              <Text style={styles.packSubtitle}>Ideal for Spas, Salons & Boutique Gift Shops</Text>
+              <Text style={styles.packTitle}>Starter Store Carton (24 Units)</Text>
+              <Text style={styles.packSubtitle}>Ideal for Pooja Bhandars, Kirana & Gift Stores</Text>
             </View>
             <View style={styles.moqPill}>
               <Text style={styles.moqText}>MOQ: 1 Box</Text>
@@ -103,7 +104,7 @@ export const WholesaleScreen: React.FC = () => {
           <View style={styles.featuresList}>
             <View style={styles.featureRow}>
               <CheckCircle2 size={14} color={colors.gold.primary} />
-              <Text style={styles.featureText}>Assorted Signature Fragrance Jars (6 fragrances x 4)</Text>
+              <Text style={styles.featureText}>Assorted Fast-Moving Samagri Packs (Kapur, Diyas, Dhoop)</Text>
             </View>
             <View style={styles.featureRow}>
               <CheckCircle2 size={14} color={colors.gold.primary} />
@@ -143,11 +144,11 @@ export const WholesaleScreen: React.FC = () => {
             </View>
             <View style={styles.featureRow}>
               <CheckCircle2 size={14} color={colors.gold.primary} />
-              <Text style={styles.featureText}>Full freedom to customize aroma blends</Text>
+              <Text style={styles.featureText}>Full freedom to mix Camphor, Havan, Diyas & Attar</Text>
             </View>
             <View style={styles.featureRow}>
               <CheckCircle2 size={14} color={colors.gold.primary} />
-              <Text style={styles.featureText}>Complimentary retail tester jars included</Text>
+              <Text style={styles.featureText}>Retail display shelf cards & posters included</Text>
             </View>
           </View>
 

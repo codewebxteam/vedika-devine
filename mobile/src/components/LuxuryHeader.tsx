@@ -42,6 +42,17 @@ export const LuxuryHeader: React.FC<LuxuryHeaderProps> = ({
             >
               <ArrowLeft size={20} color={COLORS.goldLight} />
             </TouchableOpacity>
+          ) : title ? (
+            <View style={styles.brandRow}>
+              <Image
+                source={require("../../assets/icon.png")}
+                style={styles.logoImage}
+                resizeMode="contain"
+              />
+              <Text style={styles.headerTitle} numberOfLines={1}>
+                {title}
+              </Text>
+            </View>
           ) : (
             <View style={styles.brandRow}>
               <Image
@@ -57,8 +68,8 @@ export const LuxuryHeader: React.FC<LuxuryHeaderProps> = ({
           )}
         </View>
 
-        {/* Center Title if provided */}
-        {title && (
+        {/* Center Title only when back navigation is shown */}
+        {showBack && title && (
           <View style={styles.center}>
             <Text style={styles.headerTitle} numberOfLines={1}>
               {title}
@@ -125,6 +136,8 @@ const styles = StyleSheet.create({
   left: {
     flexDirection: "row",
     alignItems: "center",
+    flexShrink: 1,
+    paddingRight: SPACING.xs,
   },
   brandRow: {
     flexDirection: "row",

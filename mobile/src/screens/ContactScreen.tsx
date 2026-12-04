@@ -20,6 +20,7 @@ import {
   Sparkles,
   Send,
 } from "lucide-react-native";
+import { APP_CONFIG, submitWholesaleInquiry } from "@vedika/backend";
 import { colors, typography, spacing, borderRadius } from "../theme/colors";
 import { LuxuryHeader } from "../components/LuxuryHeader";
 import { GoldButton } from "../components/GoldButton";
@@ -39,10 +40,10 @@ export const ContactScreen: React.FC = () => {
     "Retail Pooja Samagri Order",
     "Bulk / Mandir Gifting",
     "Distributor & Dealership",
-    "Custom Fragrance Request",
+    "Custom Pooja Kit Request",
   ];
 
-  const handleSendWhatsApp = () => {
+  const handleSendWhatsApp = async () => {
     if (!fullName.trim()) {
       Alert.alert("Missing Detail", "Please enter your name.");
       return;
@@ -50,6 +51,20 @@ export const ContactScreen: React.FC = () => {
     if (!phone.trim()) {
       Alert.alert("Missing Detail", "Please enter your contact phone number.");
       return;
+    }
+
+    try {
+      await submitWholesaleInquiry({
+        businessName: "Direct App Contact",
+        contactPerson: fullName.trim(),
+        phone: phone.trim(),
+        city: "India",
+        estimatedQuantity: inquiryType,
+        candleTypesNeeded: [inquiryType],
+        message: message.trim() || inquiryType,
+      });
+    } catch (err) {
+      console.warn("Contact inquiry log fallback:", err);
     }
 
     const formattedMessage =
@@ -61,11 +76,11 @@ export const ContactScreen: React.FC = () => {
       `Sent via Vedika Divine Official Mobile Application`;
 
     const encoded = encodeURIComponent(formattedMessage);
-    const targetPhone = "918874205655";
+    const targetPhone = `91${APP_CONFIG.PHONE_RAW}`;
     Linking.openURL(`https://wa.me/${targetPhone}?text=${encoded}`).catch(() => {
       Alert.alert(
         "WhatsApp Not Found",
-        "Unable to launch WhatsApp automatically. Please save +91 8874205655 and send your inquiry directly."
+        `Unable to launch WhatsApp automatically. Please save ${APP_CONFIG.SUPPORT_PHONE} and send your inquiry directly.`
       );
     });
   };
@@ -84,11 +99,11 @@ export const ContactScreen: React.FC = () => {
         <View style={styles.infoBanner}>
           <View style={styles.infoRow}>
             <Phone size={16} color={colors.gold.primary} />
-            <Text style={styles.infoText}>+91 8874205655 (Official Helpline)</Text>
+            <Text style={styles.infoText}>{APP_CONFIG.SUPPORT_PHONE} (Official Helpline)</Text>
           </View>
           <View style={styles.infoRow}>
             <Mail size={16} color={colors.gold.primary} />
-            <Text style={styles.infoText}>support@vedikadivine.com</Text>
+            <Text style={styles.infoText}>{APP_CONFIG.SUPPORT_EMAIL}</Text>
           </View>
           <View style={styles.infoRow}>
             <Clock size={16} color={colors.gold.primary} />
@@ -182,9 +197,9 @@ export const ContactScreen: React.FC = () => {
         <View style={styles.factoryCard}>
           <MapPin size={18} color={colors.gold.primary} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.factoryTitle}>Craftsmanship Studio & Factory</Text>
+            <Text style={styles.factoryTitle}>Registered Studio & Factory (RMPG Industries)</Text>
             <Text style={styles.factoryText}>
-              Vedika Divine Fragrances, RMPG Home Industries, Uttar Pradesh, India
+              {APP_CONFIG.REGISTERED_ADDRESS}
             </Text>
           </View>
         </View>

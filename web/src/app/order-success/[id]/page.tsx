@@ -5,10 +5,12 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { CheckCircle, Package, ArrowRight, ShieldCheck, MapPin, Truck, Copy, Check } from "lucide-react";
 import { Order, getOrderById, formatCurrency } from "@backend/index";
+import { useAuth } from "@/context/AuthContext";
 
 export default function OrderSuccessPage() {
   const params = useParams();
   const orderId = params?.id as string;
+  const { user, loading: authLoading } = useAuth();
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
@@ -21,12 +23,16 @@ export default function OrderSuccessPage() {
   };
 
   useEffect(() => {
-    if (!orderId) return;
+    if (!orderId || authLoading) return;
+    if (!user) {
+      setLoading(false);
+      return;
+    }
     getOrderById(orderId).then((data) => {
       setOrder(data);
       setLoading(false);
     });
-  }, [orderId]);
+  }, [orderId, user, authLoading]);
 
   if (loading) {
     return (

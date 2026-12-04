@@ -20,6 +20,7 @@ import {
   MapPin,
   MessageCircle,
   AlertCircle,
+  ExternalLink,
 } from "lucide-react-native";
 import { trackOrderByOrderNumber, Order, formatCurrency, formatDate } from "@vedika/backend";
 import { colors, typography, spacing, borderRadius } from "../theme/colors";
@@ -176,7 +177,22 @@ export const TrackOrderScreen: React.FC = () => {
               )}
             </View>
 
-            {/* 4-Step Vertical Progress Timeline */}
+            {/* Progress Timeline or Cancelled Notice */}
+            {order.status === "Cancelled" ? (
+              <View style={[styles.timelineCard, { borderColor: "rgba(220, 38, 38, 0.35)" }]}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <AlertCircle size={18} color={colors.status.error} />
+                  <Text style={[styles.timelineTitle, { color: colors.status.error, marginBottom: 0 }]}>
+                    ORDER CANCELLED (ऑर्डर रद्द किया गया)
+                  </Text>
+                </View>
+                {order.cancelReason ? (
+                  <Text style={[styles.detailSub, { marginTop: 6 }]}>
+                    Reason: {order.cancelReason}
+                  </Text>
+                ) : null}
+              </View>
+            ) : (
             <View style={styles.timelineCard}>
               <Text style={styles.timelineTitle}>DISPATCH & DELIVERY PROGRESS</Text>
 
@@ -228,6 +244,7 @@ export const TrackOrderScreen: React.FC = () => {
                 })}
               </View>
             </View>
+            )}
 
             {/* Destination Address */}
             <View style={styles.detailsCard}>
@@ -246,6 +263,57 @@ export const TrackOrderScreen: React.FC = () => {
               </View>
             </View>
 
+            {/* Courier & Dispatch Details */}
+            {(order.courierPartner || order.trackingNumber || order.trackingUrl) && (
+              <View style={styles.detailsCard}>
+                <View style={styles.detailRow}>
+                  <Truck size={16} color={colors.gold.primary} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.detailLabel}>Courier & Dispatch Info</Text>
+                    {order.courierPartner && (
+                      <Text style={styles.detailValue}>{order.courierPartner}</Text>
+                    )}
+                    {order.trackingNumber && (
+                      <Text style={styles.detailSub}>
+                        AWB / Tracking ID: {order.trackingNumber}
+                      </Text>
+                    )}
+                    {order.trackingUrl && (
+                      <TouchableOpacity
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 6,
+                          marginTop: 8,
+                          alignSelf: "flex-start",
+                          paddingHorizontal: 10,
+                          paddingVertical: 6,
+                          borderRadius: borderRadius.sm,
+                          backgroundColor: colors.gold.surface,
+                          borderWidth: 1,
+                          borderColor: colors.border.gold,
+                        }}
+                        onPress={() =>
+                          order.trackingUrl && Linking.openURL(order.trackingUrl)
+                        }
+                      >
+                        <ExternalLink size={13} color={colors.gold.primary} />
+                        <Text
+                          style={{
+                            fontSize: 12,
+                            fontWeight: "600",
+                            color: colors.gold.dark,
+                          }}
+                        >
+                          Open Live Courier Tracking
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </View>
+              </View>
+            )}
+
             {/* Items Summary */}
             <View style={styles.detailsCard}>
               <Text style={styles.detailLabel}>Items in Package</Text>
@@ -263,7 +331,9 @@ export const TrackOrderScreen: React.FC = () => {
               <View style={styles.divider} />
 
               <View style={styles.itemRow}>
-                <Text style={styles.totalLabel}>Total Payable ({order.paymentMethod})</Text>
+                <Text style={styles.totalLabel}>
+                  Total ({order.paymentMethod} • {order.paymentStatus || "Pending"})
+                </Text>
                 <Text style={styles.totalValue}>{formatCurrency(order.total)}</Text>
               </View>
             </View>

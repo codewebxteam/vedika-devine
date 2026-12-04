@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useCallback } from "react";
 import {
   View,
   Text,
@@ -8,7 +8,7 @@ import {
   ActivityIndicator,
   RefreshControl,
 } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Package, Truck, ArrowRight, Clock, LogIn } from "lucide-react-native";
 import { getUserOrders, Order } from "@vedika/backend";
@@ -29,8 +29,9 @@ export const OrdersScreen: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  const fetchOrders = async () => {
+  const fetchOrders = useCallback(async () => {
     if (!user) {
+      setOrders([]);
       setLoading(false);
       setRefreshing(false);
       return;
@@ -44,11 +45,13 @@ export const OrdersScreen: React.FC = () => {
       setLoading(false);
       setRefreshing(false);
     }
-  };
-
-  useEffect(() => {
-    fetchOrders();
   }, [user]);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchOrders();
+    }, [fetchOrders])
+  );
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -58,7 +61,7 @@ export const OrdersScreen: React.FC = () => {
   if (!user) {
     return (
       <View style={styles.container}>
-        <LuxuryHeader title="Your Orders" subtitle="Order History" showBack={false} />
+        <LuxuryHeader title="Orders" showBack={false} />
         <View style={styles.emptyContainer}>
           <Package size={48} color={colors.gold.primary} />
           <Text style={styles.emptyTitle}>Sign In to View Orders</Text>
@@ -86,11 +89,7 @@ export const OrdersScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      <LuxuryHeader
-        title="Your Orders"
-        subtitle={`${orders.length} orders placed`}
-        showBack={false}
-      />
+      <LuxuryHeader title="Orders" showBack={false} />
 
       {loading ? (
         <View style={styles.loaderContainer}>
@@ -165,9 +164,23 @@ export const OrdersScreen: React.FC = () => {
 
               {/* Order Footer */}
               <View style={styles.orderFooter}>
-                <View>
+                <View style={{ flex: 1, marginRight: spacing.xs }}>
                   <Text style={styles.totalLabel}>Total Payable</Text>
                   <Text style={styles.totalValue}>{formatCurrency(item.total)}</Text>
+                  <Text
+                    style={[
+                      styles.paymentMetaText,
+                      {
+                        color:
+                          item.paymentStatus === "Paid"
+                            ? "#15803D"
+                            : colors.gold.dark,
+                      },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {item.paymentMethod || "COD"} • {item.paymentStatus || "Pending"}
+                  </Text>
                 </View>
 
                 <View style={styles.trackAction}>
@@ -259,6 +272,11 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "bold",
     color: colors.gold.primary,
+  },
+  paymentMetaText: {
+    fontSize: 11,
+    fontWeight: "600",
+    marginTop: 2,
   },
   trackAction: {
     flexDirection: "row",

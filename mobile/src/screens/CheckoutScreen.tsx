@@ -24,7 +24,7 @@ import {
 } from "lucide-react-native";
 import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
-import { createOrder, formatCurrency } from "@vedika/backend";
+import { formatCurrency } from "@vedika/backend";
 import { colors, typography, spacing, borderRadius } from "../theme/colors";
 import { LuxuryHeader } from "../components/LuxuryHeader";
 import { GoldButton } from "../components/GoldButton";
@@ -49,8 +49,9 @@ export const CheckoutScreen: React.FC = () => {
   const { items, subtotal, shippingFee, total, clearCart } = useCart();
   const { user, profile, loading: authLoading } = useAuth();
 
-  // Address State (pre-filled if profile has saved address)
-  const savedAddr = profile?.addresses?.[0];
+  // Address State (pre-filled if profile has saved default/first address)
+  const savedAddr =
+    profile?.addresses?.find((a) => a.isDefault) || profile?.addresses?.[0];
   const [fullName, setFullName] = useState(profile?.displayName || "");
   const [phone, setPhone] = useState(profile?.phoneNumber || "");
   const [street, setStreet] = useState(savedAddr?.street || "");
@@ -70,7 +71,8 @@ export const CheckoutScreen: React.FC = () => {
       if (!fullName && profile.displayName) setFullName(profile.displayName);
       if (!phone && profile.phoneNumber) setPhone(profile.phoneNumber);
       if (profile.addresses && profile.addresses.length > 0) {
-        const addr = profile.addresses[0];
+        const addr =
+          profile.addresses.find((a) => a.isDefault) || profile.addresses[0];
         if (!street && addr.street) setStreet(addr.street);
         if (!city && addr.city) setCity(addr.city);
         if (!pincode && addr.pincode) setPincode(addr.pincode);
@@ -86,55 +88,43 @@ export const CheckoutScreen: React.FC = () => {
     }
   }, [authLoading, user, navigation]);
 
-  const buildOrderItems = () =>
+  const buildCartInputs = () =>
     items.map((i) => ({
       productId: i.product.id,
-      name: i.product.name,
-      price: i.product.price,
       quantity: i.quantity,
-      image: i.product.images?.[0] || "",
     }));
+
+  const buildShippingAddress = () => ({
+    fullName: fullName.trim(),
+    phone: phone.replace(/[^0-9]/g, ""),
+    street: street.trim(),
+    city: city.trim(),
+    state: stateName.trim(),
+    pincode: pincode.replace(/[^0-9]/g, ""),
+  });
 
   const finalizeOnlineOrder = async (payload: RazorpaySuccessPayload) => {
     if (!user) return;
     setSubmitting(true);
     try {
+      const idToken = await user.getIdToken();
       const verifyRes = await fetch(`${API_BASE_URL}/api/razorpay/verify`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
         body: JSON.stringify(payload),
       });
       const verifyData = await verifyRes.json();
 
-      if (!verifyRes.ok || !verifyData?.verified) {
+      if (!verifyRes.ok || !verifyData?.verified || !verifyData?.order?.id) {
         throw new Error(
           verifyData?.error || "Payment signature verification failed."
         );
       }
 
-      const order = await createOrder({
-        userId: user.uid,
-        userEmail: user.email || `${phone.replace(/[^0-9]/g, "")}@vedikadivine.com`,
-        items: buildOrderItems(),
-        subtotal,
-        shippingFee,
-        discount: 0,
-        total,
-        shippingAddress: {
-          fullName: fullName.trim(),
-          phone: phone.replace(/[^0-9]/g, ""),
-          street: street.trim(),
-          city: city.trim(),
-          state: stateName.trim(),
-          pincode: pincode.trim(),
-        },
-        paymentMethod: "UPI / Online Payment",
-        paymentStatus: "Paid",
-        razorpayOrderId: payload.razorpay_order_id,
-        razorpayPaymentId: payload.razorpay_payment_id,
-        razorpaySignature: payload.razorpay_signature,
-      });
-
+      const order = verifyData.order;
       clearCart();
       navigation.replace("OrderSuccess", {
         orderNumber: order.orderNumber,
@@ -186,28 +176,31 @@ export const CheckoutScreen: React.FC = () => {
 
     setSubmitting(true);
     try {
-      // 1. Cash on Delivery flow
-      if (paymentMethod === "Cash on Delivery") {
-        const order = await createOrder({
-          userId: user.uid,
-          userEmail: user.email || `${cleanPhone}@vedikadivine.com`,
-          items: buildOrderItems(),
-          subtotal,
-          shippingFee,
-          discount: 0,
-          total,
-          shippingAddress: {
-            fullName: fullName.trim(),
-            phone: cleanPhone,
-            street: street.trim(),
-            city: city.trim(),
-            state: stateName.trim(),
-            pincode: pincode.replace(/[^0-9]/g, ""),
-          },
-          paymentMethod: "Cash on Delivery",
-          paymentStatus: "Pending",
-        });
+      const idToken = await user.getIdToken();
+      const shippingAddress = buildShippingAddress();
+      const cartInputs = buildCartInputs();
+      const resolvedEmail = user.email || `${cleanPhone}@vedikadivine.com`;
 
+      // 1. Server-verified Cash on Delivery (COD) flow
+      if (paymentMethod === "Cash on Delivery") {
+        const codRes = await fetch(`${API_BASE_URL}/api/orders/create-cod`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({
+            items: cartInputs,
+            shippingAddress,
+            userEmail: resolvedEmail,
+          }),
+        });
+        const codData = await codRes.json();
+        if (!codRes.ok || !codData?.order?.id) {
+          throw new Error(codData?.error || "Failed to place COD order.");
+        }
+
+        const order = codData.order;
         clearCart();
         navigation.replace("OrderSuccess", {
           orderNumber: order.orderNumber,
@@ -219,19 +212,17 @@ export const CheckoutScreen: React.FC = () => {
         return;
       }
 
-      // 2. Online Payment via Razorpay SDK (Order is ONLY created AFTER payment completes & verifies!)
+      // 2. Online Payment via Razorpay SDK (Server computes exact amount & saves Paid order ONLY after verification!)
       const rzpOrderRes = await fetch(`${API_BASE_URL}/api/razorpay/create-order`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
         body: JSON.stringify({
-          amount: total,
-          receipt: `vd_${cleanPhone}_${Date.now()}`.slice(0, 40),
-          notes: {
-            userId: user.uid,
-            customerName: fullName.trim(),
-            phone: cleanPhone,
-            city: city.trim(),
-          },
+          items: cartInputs,
+          shippingAddress,
+          userEmail: resolvedEmail,
         }),
       });
 
@@ -285,7 +276,12 @@ export const CheckoutScreen: React.FC = () => {
         err?.error?.description ||
         err?.message ||
         "Payment was cancelled or failed. Your order was not placed.";
-      Alert.alert("Payment Not Completed", errMsg);
+      Alert.alert(
+        paymentMethod === "Cash on Delivery"
+          ? "Order Could Not Be Placed"
+          : "Payment Not Completed",
+        errMsg
+      );
       setSubmitting(false);
     }
   };
@@ -333,6 +329,44 @@ export const CheckoutScreen: React.FC = () => {
             <MapPin size={18} color={colors.gold.primary} />
             <Text style={styles.sectionTitle}>1. Delivery Address</Text>
           </View>
+
+          {profile?.addresses && profile.addresses.length > 0 && (
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: spacing.sm }}>
+              {profile.addresses.map((addr, idx) => {
+                const isSelected = street === addr.street && pincode === addr.pincode;
+                return (
+                  <TouchableOpacity
+                    key={idx}
+                    onPress={() => {
+                      setStreet(addr.street || "");
+                      setCity(addr.city || "");
+                      setStateName(addr.state || "Uttar Pradesh");
+                      setPincode(addr.pincode || "");
+                    }}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      borderRadius: borderRadius.full,
+                      borderWidth: 1,
+                      borderColor: isSelected ? colors.gold.primary : colors.border.light,
+                      backgroundColor: isSelected ? colors.gold.surface : colors.background.secondary,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontWeight: "600",
+                        color: isSelected ? colors.gold.dark : colors.text.secondary,
+                      }}
+                    >
+                      {addr.label || addr.city || `Saved Address ${idx + 1}`}
+                      {addr.isDefault ? " (Default)" : ""}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
 
           <View style={styles.formGroup}>
             <Text style={styles.label}>Recipient Name *</Text>
@@ -499,7 +533,7 @@ export const CheckoutScreen: React.FC = () => {
         <View style={styles.guaranteeBox}>
           <ShieldCheck size={20} color={colors.gold.primary} />
           <Text style={styles.guaranteeText}>
-            100% Satisfaction & Authenticity Guaranteed by Vedika Divine Luxury Fragrances.
+            100% Pure Vedic Pooja Samagri & Authenticity Guaranteed by Vedika Divine.
           </Text>
         </View>
 
@@ -623,9 +657,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.gold.surface,
   },
   paymentLeft: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
+    paddingRight: spacing.xs,
   },
   radioOuter: {
     width: 20,
@@ -711,7 +747,7 @@ const styles = StyleSheet.create({
   guaranteeText: {
     flex: 1,
     fontSize: 11,
-    color: colors.gold.light,
+    color: colors.gold.dark,
     lineHeight: 16,
   },
   actionContainer: {

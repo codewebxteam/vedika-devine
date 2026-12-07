@@ -6,7 +6,9 @@ import {
   ScrollView,
   TextInput,
   TouchableOpacity,
+  Linking,
 } from "react-native";
+import { APP_CONFIG } from "@vedika/backend";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { User, Mail, Lock, Phone, UserPlus, Eye, EyeOff, Sparkles } from "lucide-react-native";
@@ -181,6 +183,21 @@ export const RegisterScreen: React.FC = () => {
               onPress={handleRegister}
             />
           </View>
+
+          <View style={styles.legalLinksRow}>
+            <Text style={styles.legalText}>By registering, you agree to our </Text>
+            <TouchableOpacity
+              onPress={() => Linking.openURL(`https://${APP_CONFIG.WEBSITE}/terms-and-conditions`)}
+            >
+              <Text style={styles.legalLink}>Terms</Text>
+            </TouchableOpacity>
+            <Text style={styles.legalText}> &amp; </Text>
+            <TouchableOpacity
+              onPress={() => Linking.openURL(`https://${APP_CONFIG.WEBSITE}/privacy-policy`)}
+            >
+              <Text style={styles.legalLink}>Privacy Policy</Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* Link to Login */}
@@ -297,6 +314,23 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "bold",
     color: colors.gold.primary,
+    textDecorationLine: "underline",
+  },
+  legalLinksRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: spacing.sm,
+  },
+  legalText: {
+    fontSize: 11,
+    color: colors.text.muted,
+  },
+  legalLink: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: colors.gold.dark,
     textDecorationLine: "underline",
   },
 });

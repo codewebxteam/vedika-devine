@@ -223,6 +223,33 @@ export const Footer: React.FC = () => {
                   <span>Shopping Cart</span>
                 </Link>
               </li>
+              <li>
+                <Link
+                  href="/privacy-policy"
+                  className="hover:text-amber-300 flex items-center gap-1.5 hover:translate-x-1 transition-all"
+                >
+                  <span className="text-amber-500/60 text-[10px]">›</span>
+                  <span>Privacy Policy</span>
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/terms-and-conditions"
+                  className="hover:text-amber-300 flex items-center gap-1.5 hover:translate-x-1 transition-all"
+                >
+                  <span className="text-amber-500/60 text-[10px]">›</span>
+                  <span>Terms &amp; Conditions</span>
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/delete-account"
+                  className="hover:text-amber-300 flex items-center gap-1.5 hover:translate-x-1 transition-all"
+                >
+                  <span className="text-amber-500/60 text-[10px]">›</span>
+                  <span>Account Deletion</span>
+                </Link>
+              </li>
             </ul>
           </div>
 
@@ -327,6 +354,19 @@ export const Footer: React.FC = () => {
           <div className="flex items-center gap-2">
             <span className="text-[11px] text-stone-400 font-medium">Follow Us:</span>
             <SocialLinksGroup variant="header" />
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3 text-[11px] text-stone-400">
+            <Link href="/privacy-policy" className="hover:text-amber-300 transition-colors">
+              Privacy Policy
+            </Link>
+            <span className="text-stone-700">•</span>
+            <Link href="/terms-and-conditions" className="hover:text-amber-300 transition-colors">
+              Terms &amp; Conditions
+            </Link>
+            <span className="text-stone-700">•</span>
+            <Link href="/delete-account" className="hover:text-amber-300 transition-colors">
+              Delete Account
+            </Link>
           </div>
           <p className="text-stone-300 text-xs flex items-center gap-1.5 font-medium">
             <span>Handcrafted with devotion in</span>

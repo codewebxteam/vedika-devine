@@ -202,6 +202,18 @@ function RegisterContent() {
             </ul>
           </div>
 
+          <p className="text-[11px] text-center text-stone-500 leading-relaxed">
+            By creating an account, you agree to our{" "}
+            <Link href="/terms-and-conditions" className="font-semibold text-amber-800 hover:underline">
+              Terms &amp; Conditions
+            </Link>{" "}
+            and{" "}
+            <Link href="/privacy-policy" className="font-semibold text-amber-800 hover:underline">
+              Privacy Policy
+            </Link>
+            .
+          </p>
+
           <div className="text-center pt-1">
             <p className="text-xs text-stone-600">
               Already have an account?{" "}

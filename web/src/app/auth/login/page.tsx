@@ -223,6 +223,17 @@ function LoginContent() {
               Register Here →
             </Link>
           </p>
+          <p className="text-[11px] text-stone-400 leading-relaxed">
+            By signing in, you agree to our{" "}
+            <Link href="/terms-and-conditions" className="text-amber-400 hover:underline">
+              Terms &amp; Conditions
+            </Link>{" "}
+            and{" "}
+            <Link href="/privacy-policy" className="text-amber-400 hover:underline">
+              Privacy Policy
+            </Link>
+            .
+          </p>
           <div>
             <Link
               href="/"

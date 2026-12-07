@@ -25,7 +25,10 @@ import {
   Crown,
   Sparkles,
   Phone,
+  FileText,
+  Trash2,
 } from "lucide-react-native";
+import { APP_CONFIG } from "@vedika/backend";
 import { useAuth } from "../context/AuthContext";
 import { colors, typography, spacing, borderRadius } from "../theme/colors";
 import { LuxuryHeader } from "../components/LuxuryHeader";
@@ -256,6 +259,46 @@ export const ProfileScreen: React.FC = () => {
             <View style={styles.menuLeft}>
               <MessageCircle size={18} color="#25D366" />
               <Text style={styles.menuLabel}>WhatsApp Luxury Concierge</Text>
+            </View>
+            <ChevronRight size={18} color={colors.text.muted} />
+          </TouchableOpacity>
+        </View>
+
+        {/* Legal & Compliance Links */}
+        <View style={styles.menuSection}>
+          <Text style={styles.sectionHeader}>LEGAL &amp; ACCOUNT POLICIES</Text>
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => Linking.openURL(`https://${APP_CONFIG.WEBSITE}/privacy-policy`)}
+          >
+            <View style={styles.menuLeft}>
+              <ShieldCheck size={18} color={colors.gold.primary} />
+              <Text style={styles.menuLabel}>Privacy Policy</Text>
+            </View>
+            <ChevronRight size={18} color={colors.text.muted} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => Linking.openURL(`https://${APP_CONFIG.WEBSITE}/terms-and-conditions`)}
+          >
+            <View style={styles.menuLeft}>
+              <FileText size={18} color={colors.gold.primary} />
+              <Text style={styles.menuLabel}>Terms &amp; Conditions</Text>
+            </View>
+            <ChevronRight size={18} color={colors.text.muted} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.menuItem, { borderBottomWidth: 0 }]}
+            onPress={() => Linking.openURL(`https://${APP_CONFIG.WEBSITE}/delete-account`)}
+          >
+            <View style={styles.menuLeft}>
+              <Trash2 size={18} color={colors.status.error} />
+              <Text style={[styles.menuLabel, { color: colors.status.error }]}>
+                Request Account Deletion
+              </Text>
             </View>
             <ChevronRight size={18} color={colors.text.muted} />
           </TouchableOpacity>
